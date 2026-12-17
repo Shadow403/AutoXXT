@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { getProfile, restoreLogin } from '@/api/auth'
+import { getAvatarBlob, getProfile, restoreLogin } from '@/api/auth'
 
 const HISTORY_KEY = 'xxt_login_history'
 const MAX_HISTORY = 8
@@ -33,12 +33,13 @@ export const useUserStore = defineStore('user', {
   state: () => ({
     token: initialToken,
     profile: initialProfile,
+    avatarUrl: '',
     history: initialHistory
   }),
   getters: {
     isLoggedIn: (state) => !!state.token,
     nickname: (state) => state.profile?.nickname || '未登录',
-    avatar: (state) => state.profile?.avatar || '',
+    avatar: (state) => state.avatarUrl || '',
     otherAccounts: (state) =>
       state.history.filter((h) => h.token !== state.token && h.uid !== state.profile?.uid)
   },
@@ -48,13 +49,37 @@ export const useUserStore = defineStore('user', {
       localStorage.setItem('xxt_token', token)
     },
     logout() {
+      this.revokeAvatar()
       this.token = ''
       this.profile = null
       localStorage.removeItem('xxt_token')
     },
+    revokeAvatar() {
+      if (this.avatarUrl) {
+        try {
+          URL.revokeObjectURL(this.avatarUrl)
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      this.avatarUrl = ''
+    },
+    async loadAvatar() {
+      this.revokeAvatar()
+      if (!this.profile?.avatar) return
+      try {
+        const blob = await getAvatarBlob()
+        if (!(blob instanceof Blob) || (blob.type && !blob.type.startsWith('image/'))) return
+        this.avatarUrl = URL.createObjectURL(blob)
+      } catch (e) {
+        this.avatarUrl = ''
+      }
+    },
     async fetchProfile() {
       if (!this.token) return
+      this.revokeAvatar()
       this.profile = await getProfile()
+      await this.loadAvatar()
       return this.profile
     },
     rememberAccount(account) {

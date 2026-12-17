@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 
 from app.api.deps import require_confirmed
 from app.models.schemas import (
@@ -199,3 +202,51 @@ async def profile(token: str = Depends(require_confirmed)) -> Profile:
         school=school,
         avatar=avatar,
     )
+
+
+@router.get("/avatar")
+async def avatar_proxy(token: str = Depends(require_confirmed)) -> Response:
+    """代理获取当前账号的学习通头像。
+
+    学习通头像图片 CDN 会校验 Referer，浏览器直接引用会被拒绝；这里由后端带上
+    学习通来源页 Referer 拉取图片字节并返回给前端。
+    """
+    data = session_manager.get(token) or {}
+    avatar_url = str(data.get("avatar") or "").strip()
+    uid = str(data.get("uid") or "").strip()
+    if not avatar_url and uid:
+        avatar_url = f"https://photo.chaoxing.com/p/{uid}_100"
+    if not avatar_url:
+        raise HTTPException(status_code=404, detail="当前账号暂无头像")
+    parts = urlsplit(avatar_url)
+    if (
+        parts.scheme != "https"
+        or parts.hostname != "photo.chaoxing.com"
+        or not parts.path.startswith("/p/")
+    ):
+        raise HTTPException(status_code=404, detail="头像地址不可用")
+    try:
+        async with httpx.AsyncClient(
+            follow_redirects=True,
+            timeout=15.0,
+            headers={
+                "Referer": "https://i.chaoxing.com/",
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+                ),
+            },
+        ) as client:
+            resp = await client.get(avatar_url)
+        content_type = str(resp.headers.get("content-type") or "").lower()
+        if resp.status_code != 200 or not content_type.startswith("image/"):
+            raise HTTPException(status_code=404, detail="头像图片获取失败")
+        return Response(
+            content=resp.content,
+            media_type=content_type.split(";")[0],
+            headers={"Cache-Control": "private, max-age=300"},
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail="头像服务暂时不可用") from exc

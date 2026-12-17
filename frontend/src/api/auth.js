@@ -15,6 +15,10 @@ export const passwordLogin = (username, password) =>
 // 获取当前用户信息
 export const getProfile = () => request.get('/auth/profile')
 
+// 获取当前账号的学习通头像（后端代理图片字节，避免 CDN Referer 校验导致 403）
+export const getAvatarBlob = () =>
+  request.get('/auth/avatar', { responseType: 'blob', silentError: true })
+
 // 历史账号免扫码恢复/切换登录（校验服务端会话与学习通凭证是否仍有效）
 export const restoreLogin = (token) =>
   request.post('/auth/restore', { token }, { silentError: true })
