@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   listReports,
@@ -13,6 +13,7 @@ import {
 import RefreshControls from '@/components/RefreshControls.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 
+const route = useRoute()
 const router = useRouter()
 const reports = ref([])
 const loading = ref(false)
@@ -374,7 +375,20 @@ function goAssignment() {
   router.push({ path: '/', query: { assignment: String(id) } })
 }
 
-onMounted(loadReports)
+async function loadFromQuery() {
+  await loadReports()
+  const reportId = String(route.query.report || '').trim()
+  if (!reportId) return
+  const row = reports.value.find((r) => String(r.report_id) === reportId)
+  if (row) {
+    await openDetail(row)
+  } else {
+    ElMessage.warning('未找到对应的作业报告，可能已被清理')
+  }
+  router.replace({ path: '/reports' })
+}
+
+onMounted(loadFromQuery)
 </script>
 
 <template>

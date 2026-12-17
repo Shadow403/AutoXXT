@@ -607,6 +607,16 @@ async function onRunAll() {
   }
 }
 
+function goReport() {
+  const reportId = currentTask.value?.report_id || currentTask.value?.task_id
+  if (!reportId) {
+    ElMessage.warning('本次作业的报告尚未生成')
+    return
+  }
+  detailVisible.value = false
+  router.push({ path: '/reports', query: { report: reportId } })
+}
+
 // ---- docx 文件对比预览（左源文件 / 右完成文件）----
 const reportDetail = ref(null)
 const previewHtml = ref('')
@@ -1301,6 +1311,15 @@ onUnmounted(() => {
                 <div class="side-note-label">提交形式理解</div>
                 <div class="side-note-text">{{ currentTask.submission_requirement }}</div>
               </div>
+              <el-button
+                v-if="currentTask.report_id"
+                class="side-report-link"
+                type="primary"
+                link
+                @click="goReport"
+              >
+                查看作业报告 →
+              </el-button>
             </template>
             <div v-else class="side-placeholder">
               尚未发起 AI 代做。可先上传模板或参考资料，再点击底部「AI 代做」。
@@ -1729,6 +1748,13 @@ onUnmounted(() => {
                     </div>
                   </div>
                 </article>
+                <div v-if="currentTask?.report_id" class="qa-report-entry">
+                  <div class="qa-report-entry-text">
+                    <div class="qa-report-entry-title">本次作答报告已生成</div>
+                    <div class="qa-report-entry-sub">可查看完整作答内容、AI 思考过程与提交文件</div>
+                  </div>
+                  <el-button type="primary" link @click="goReport">查看作业报告 →</el-button>
+                </div>
               </div>
             </el-tab-pane>
 
@@ -1751,6 +1777,14 @@ onUnmounted(() => {
       </div>
 
       <template #footer>
+        <el-button
+          v-if="currentTask?.report_id"
+          type="primary"
+          plain
+          @click="goReport"
+        >
+          查看作业报告
+        </el-button>
         <!-- 完成后操作：驳回并重做 / 通过并提交 -->
         <template v-if="currentTask?.status === 'done'">
           <el-button :loading="reviewing" @click="onReject">驳回并重做</el-button>
@@ -2403,6 +2437,33 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.qa-report-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+.qa-report-entry-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.qa-report-entry-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.side-report-link {
+  margin-top: 10px;
+  padding-left: 0;
+  font-size: 12.5px;
 }
 .qa-card {
   position: relative;
