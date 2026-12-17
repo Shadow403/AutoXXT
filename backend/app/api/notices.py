@@ -23,13 +23,18 @@ def _uid(token: str) -> str:
 
 def _read_ids(uid: str) -> set[str]:
     raw = config_store.for_user(uid).load("notice_read_ids")
-    if isinstance(raw, list):
+    if isinstance(raw, dict):
+        values = raw.get("ids")
+        if isinstance(values, list):
+            return {str(x) for x in values if x}
+    elif isinstance(raw, list):
         return {str(x) for x in raw if x}
     return set()
 
 
 def _save_read_ids(uid: str, ids: set[str]) -> None:
-    config_store.for_user(uid).save("notice_read_ids", sorted(ids))
+    # DatabaseStore.save 只接受 dict；已读 ID 列表放入 ids 字段持久化
+    config_store.for_user(uid).save("notice_read_ids", {"ids": sorted(ids)})
 
 
 async def _close(client: Any) -> None:
