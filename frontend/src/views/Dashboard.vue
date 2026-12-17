@@ -441,7 +441,8 @@ async function removeTemplate(tpl) {
   if (!a) return
   try {
     await ElMessageBox.confirm(`确认删除资料「${tpl.filename}」？`, '删除资料', {
-      type: 'warning'
+      type: 'warning',
+      closeOnClickModal: true
     })
   } catch (e) {
     return
@@ -1223,7 +1224,7 @@ onUnmounted(() => {
       class="detail-dialog"
       width="1240px"
       align-center
-      :close-on-click-modal="false"
+      :close-on-click-modal="true"
     >
       <template #header>
         <div class="detail-dialog-head">

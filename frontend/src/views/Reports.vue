@@ -377,7 +377,7 @@ onMounted(loadReports)
       class="detail-dialog report-dialog"
       width="1180px"
       align-center
-      :close-on-click-modal="false"
+      :close-on-click-modal="true"
     >
       <template #header>
         <div class="detail-dialog-head">

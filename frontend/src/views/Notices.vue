@@ -436,7 +436,7 @@ onMounted(() => {
       width="720px"
       align-center
       class="notice-detail-dialog"
-      :close-on-click-modal="false"
+      :close-on-click-modal="true"
     >
       <template #header>
         <div v-if="selectedNotice" class="notice-detail-head">

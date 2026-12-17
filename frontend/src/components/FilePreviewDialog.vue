@@ -156,7 +156,7 @@ onBeforeUnmount(cleanup)
     width="1120px"
     top="5vh"
     align-center
-    :close-on-click-modal="false"
+      :close-on-click-modal="true"
     destroy-on-close
     @update:model-value="emit('update:modelValue', $event)"
     @closed="cleanup"

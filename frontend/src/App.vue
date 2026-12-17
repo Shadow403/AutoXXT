@@ -49,7 +49,10 @@ function onToggleTheme() {
 
 async function onLogout() {
   try {
-    await ElMessageBox.confirm('确认退出登录？', '提示', { type: 'warning' })
+    await ElMessageBox.confirm('确认退出登录？', '提示', {
+      type: 'warning',
+      closeOnClickModal: true
+    })
   } catch (e) {
     return
   }
