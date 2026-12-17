@@ -353,7 +353,7 @@ onMounted(loadReports)
             <span class="table-time">{{ formatDateTime(row.created_at) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100" fixed="right" align="right">
+        <el-table-column label="操作" width="100" align="right">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click.stop="openDetail(row)">查看详情</el-button>
           </template>

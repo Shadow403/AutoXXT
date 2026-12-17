@@ -404,7 +404,7 @@ onMounted(() => {
             <span class="table-time">{{ timeText(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="105" fixed="right" align="right">
+        <el-table-column label="操作" width="105" align="right">
           <template #default="{ row }">
             <el-button
               v-if="isExamNotice(row)"
