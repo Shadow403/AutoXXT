@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getSettings, updateSettings, getStorageInfo } from '@/api/setting'
 import { useBrandingStore } from '@/store/modules/branding'
@@ -8,7 +8,85 @@ import RefreshControls from '@/components/RefreshControls.vue'
 const settings = ref(null)
 const storage = ref(null)
 const loading = ref(false)
+const savingAutoSubmit = ref(false)
 const brandingStore = useBrandingStore()
+
+const providerLabel = computed(() => {
+  const provider = settings.value?.ai_provider || ''
+  if (provider === 'openai_compatible') return 'OpenAI 兼容接口'
+  if (provider === 'mock') return '本地模拟 Mock'
+  return provider || '未配置'
+})
+
+const backendLabel = computed(() => {
+  const backend = String(storage.value?.database?.backend || '').toLowerCase()
+  if (backend === 'sqlite') return 'SQLite 本地数据库'
+  if (backend === 'mysql') return 'MySQL 数据库'
+  if (backend === 'postgresql') return 'PostgreSQL 数据库'
+  return storage.value?.database?.dialect || backend || '未知数据库'
+})
+
+const storageHealthy = computed(() => Boolean(storage.value?.database?.healthy?.ok))
+
+const statusText = computed(() => {
+  if (!settings.value) return '—'
+  return settings.value.auto_submit ? '自动提交' : '人工审核'
+})
+
+const statusSummary = computed(() => {
+  if (!settings.value) return '正在读取当前策略'
+  return settings.value.auto_submit
+    ? 'AI 完成后直接提交，无需人工确认'
+    : 'AI 完成后等待人工确认再提交'
+})
+
+const redisState = computed(() => {
+  const redis = storage.value?.redis
+  if (!redis) return { text: '—', type: 'info', desc: '' }
+  if (redis.enabled && redis.connected) {
+    return { text: '已连接', type: 'success', desc: 'Redis 缓存已启用并连接正常' }
+  }
+  if (redis.enabled) {
+    return { text: '已配置未连接', type: 'warning', desc: 'Redis 已配置但当前未连接，自动降级使用数据库' }
+  }
+  return { text: '未配置', type: 'info', desc: '未启用 Redis，缓存直接使用本地数据库' }
+})
+
+const COLLECTION_LABELS = {
+  assignments: '作业缓存',
+  notices: '收件通知',
+  tasks: '代做任务',
+  reports: '报告记录',
+  templates: '资料模板',
+  sessions: '登录会话',
+  config: '账号配置',
+  token_usage: 'Token 记录',
+  remote_cache: '远程缓存'
+}
+
+const collectionItems = computed(() => {
+  const info = storage.value
+  if (!info) return []
+  const cols = info.collections || {}
+  const order = ['assignments', 'notices', 'tasks', 'reports', 'templates', 'sessions', 'config', 'token_usage']
+  const items = []
+  const seen = new Set()
+  for (const key of order) {
+    if (key === 'templates') {
+      if (info.templates !== undefined) {
+        items.push({ key, label: COLLECTION_LABELS.templates, count: info.templates })
+        seen.add(key)
+      }
+    } else if (key in cols) {
+      items.push({ key, label: COLLECTION_LABELS[key] || key, count: cols[key] })
+      seen.add(key)
+    }
+  }
+  for (const [key, count] of Object.entries(cols)) {
+    if (!seen.has(key)) items.push({ key, label: COLLECTION_LABELS[key] || key, count })
+  }
+  return items
+})
 
 async function load(silent = false) {
   if (!silent) loading.value = true
@@ -26,28 +104,22 @@ async function load(silent = false) {
   }
 }
 
-function collectionsText(info) {
-  const cols = info?.collections || {}
-  const labels = {
-    sessions: '会话',
-    tasks: '任务',
-    reports: '报告',
-    assignments: '作业',
-    notices: '通知',
-    config: '配置'
-  }
-  return Object.entries(cols)
-    .map(([key, value]) => `${labels[key] || key} ${value}`)
-    .join(' · ')
-}
-
 async function onToggle(val) {
+  if (!settings.value) return
+  savingAutoSubmit.value = true
   try {
     await updateSettings(val)
-    ElMessage.success(val ? '已开启自动提交（AI 完成后直接提交，无需审核）' : '已关闭自动提交（AI 完成后需人工审核）')
+    settings.value.auto_submit = val
+    ElMessage.success(
+      val
+        ? '已开启自动提交（AI 完成后直接提交，无需审核）'
+        : '已关闭自动提交（AI 完成后需人工审核）'
+    )
   } catch (e) {
     // 保存失败时回滚开关，避免界面状态与后端不一致
-    if (settings.value) settings.value.auto_submit = !val
+    settings.value.auto_submit = !val
+  } finally {
+    savingAutoSubmit.value = false
   }
 }
 
@@ -58,13 +130,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-shell">
+  <div class="page-shell settings-page">
     <div class="page-hero">
       <div>
         <div class="page-eyebrow">Settings</div>
         <h2 class="page-hero-title">系统设置</h2>
         <div class="page-hero-sub">
-          配置自动提交策略，查看 AI 模型接入、数据存储与版本信息。
+          配置 AI 完成作业后的提交策略，查看当前模型接入、数据存储与版本信息。
         </div>
       </div>
       <div class="page-actions">
@@ -72,66 +144,163 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="settings-grid">
-      <section class="surface-card settings-strategy">
-        <div class="surface-body setting-feature">
-          <div class="feature-icon">
-            <el-icon><Promotion /></el-icon>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="summary-icon tone-indigo"><el-icon><Promotion /></el-icon></div>
+        <div class="summary-content">
+          <div class="summary-label">自动提交策略</div>
+          <div class="summary-value">{{ statusText }}</div>
+          <div class="summary-sub">{{ statusSummary }}</div>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon tone-violet"><el-icon><MagicStick /></el-icon></div>
+        <div class="summary-content">
+          <div class="summary-label">当前 AI 模型</div>
+          <div class="summary-value summary-value-model">{{ settings?.ai_model || '—' }}</div>
+          <div class="summary-sub">{{ providerLabel }}</div>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon tone-teal"><el-icon><Coin /></el-icon></div>
+        <div class="summary-content">
+          <div class="summary-label">数据存储</div>
+          <div class="summary-value summary-value-model">{{ storage ? (storage.database?.backend || '—') : '—' }}</div>
+          <div class="summary-sub">
+            <span class="inline-dot" :class="{ ok: storageHealthy }"></span>
+            {{ storage ? (storageHealthy ? '连接正常' : '连接异常') : '正在检查' }}
           </div>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon tone-amber"><el-icon><Monitor /></el-icon></div>
+        <div class="summary-content">
+          <div class="summary-label">应用版本</div>
+          <div class="summary-value summary-value-model">v{{ settings?.version || '—' }}</div>
+          <div class="summary-sub">{{ brandingStore.info.name || 'AUTOXXT' }} · 后端服务</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="surface-card strategy-card">
+      <div class="surface-body strategy-body">
+        <div class="strategy-main">
+          <div class="feature-icon"><el-icon><Promotion /></el-icon></div>
           <div class="feature-text">
-            <div class="feature-title">自动提交策略</div>
+            <div class="feature-title-row">
+              <span class="feature-title">自动提交策略</span>
+              <el-tag
+                v-if="settings"
+                :type="settings.auto_submit ? 'success' : 'info'"
+                effect="plain"
+                size="small"
+                round
+              >
+                {{ settings.auto_submit ? '已开启' : '未开启' }}
+              </el-tag>
+            </div>
             <div class="feature-desc">
               开启后，AI 完成作业并生成报告后将直接提交，无需人工审核；关闭时会在「待审核」状态停下，由你确认后再提交。
             </div>
           </div>
-          <el-switch v-if="settings" v-model="settings.auto_submit" @change="onToggle" />
-        </div>
-        <div v-if="settings" class="strategy-status">
-          <span class="status-dot" :class="{ on: settings.auto_submit }"></span>
-          <span>{{ settings.auto_submit ? '当前：AI 完成后直接提交' : '当前：AI 完成后等待你人工审核' }}</span>
-        </div>
-      </section>
-
-      <section class="surface-card">
-        <div class="surface-head">
-          <div>
-            <div class="surface-title">AI 配置</div>
-            <div class="surface-sub">当前接入的模型服务</div>
+          <div class="strategy-control">
+            <div class="strategy-control-text">
+              <span class="strategy-control-label">{{ settings?.auto_submit ? '自动提交' : '人工审核' }}</span>
+              <span class="strategy-control-sub">{{ savingAutoSubmit ? '正在保存…' : '切换后立即生效' }}</span>
+            </div>
+            <el-switch
+              v-if="settings"
+              v-model="settings.auto_submit"
+              :loading="savingAutoSubmit"
+              :disabled="savingAutoSubmit"
+              size="large"
+              @change="onToggle"
+            />
           </div>
-          <el-tag size="small" type="info" effect="plain">只读</el-tag>
+        </div>
+        <div class="strategy-tips">
+          <div class="tip-item" :class="{ active: !settings?.auto_submit }">
+            <el-icon><CircleCheck /></el-icon>
+            <span>人工审核：AI 完成 → 待审核 → 通过后提交</span>
+          </div>
+          <div class="tip-item" :class="{ active: settings?.auto_submit, warning: settings?.auto_submit }">
+            <el-icon><Warning /></el-icon>
+            <span>自动提交：AI 完成 → 直接提交，跳过人工审核</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="settings-columns">
+      <section class="surface-card">
+        <div class="surface-head settings-card-head">
+          <div class="head-left">
+            <span class="card-icon"><el-icon><MagicStick /></el-icon></span>
+            <div>
+              <div class="surface-title">AI 服务接入</div>
+              <div class="surface-sub">当前用于 AI 做题、报告与文件生成的模型服务</div>
+            </div>
+          </div>
+          <el-tag size="small" type="info" effect="plain">只读配置</el-tag>
         </div>
         <div class="surface-body">
-          <div class="kv-list">
-            <div class="kv-row">
-              <span class="kv-key">AI 提供方</span>
-              <span class="kv-val">{{ settings?.ai_provider || '—' }}</span>
+          <div class="model-banner">
+            <div class="model-icon"><el-icon><MagicStick /></el-icon></div>
+            <div class="model-info">
+              <div class="model-name">{{ settings?.ai_model || '未配置模型' }}</div>
+              <div class="model-provider">{{ providerLabel }}</div>
             </div>
-            <div class="kv-row">
-              <span class="kv-key">模型</span>
-              <span class="kv-val">{{ settings?.ai_model || '—' }}</span>
+            <span class="status-badge" :class="{ ok: Boolean(settings?.ai_model) }">
+              {{ settings?.ai_model ? '已接入' : '未配置' }}
+            </span>
+          </div>
+          <div class="info-list">
+            <div class="info-row">
+              <span class="info-key">AI 提供方</span>
+              <span class="info-val">{{ settings?.ai_provider || '—' }}</span>
             </div>
-            <div class="kv-row">
-              <span class="kv-key">配置说明</span>
-              <span class="kv-val">
-                在 backend/.env 中配置 AI_API_KEY 等，并将 AI_PROVIDER 设为 openai_compatible 可接入真实大模型。
+            <div class="info-row">
+              <span class="info-key">模型名称</span>
+              <span class="info-val">{{ settings?.ai_model || '—' }}</span>
+            </div>
+            <div class="info-row info-row-note">
+              <span class="info-key">配置说明</span>
+              <span class="info-val">
+                在 backend/.env 中配置 AI_PROVIDER、AI_MODEL、AI_API_KEY 等参数；修改后重启后端服务生效。作答风格与答案详细度请前往「模拟个人」设置。
               </span>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="surface-card">
-        <div class="surface-head">
-          <div>
-            <div class="surface-title">关于</div>
-            <div class="surface-sub">当前应用版本</div>
+      <section class="surface-card about-card">
+        <div class="surface-head settings-card-head">
+          <div class="head-left">
+            <span class="card-icon"><el-icon><Monitor /></el-icon></span>
+            <div>
+              <div class="surface-title">关于应用</div>
+              <div class="surface-sub">品牌信息与当前版本</div>
+            </div>
           </div>
         </div>
         <div class="surface-body">
+          <div class="brand-panel">
+            <img
+              v-if="brandingStore.info.favicon"
+              :src="brandingStore.info.favicon"
+              class="brand-logo"
+              :alt="brandingStore.info.name || 'AUTOXXT'"
+            />
+            <div class="brand-info">
+              <div class="brand-name">{{ brandingStore.info.name || 'AUTOXXT' }}</div>
+              <div class="brand-sub">{{ brandingStore.info.subtitle || 'AI 作业工作台' }}</div>
+              <div class="brand-desc">{{ brandingStore.info.description || '学习通作业 AI 自动代做与报告系统' }}</div>
+            </div>
+          </div>
           <div class="version-tiles">
             <div class="version-tile">
               <span>前端版本</span>
-              <strong>v{{ brandingStore.info.version }}</strong>
+              <strong>v{{ brandingStore.info.version || '—' }}</strong>
             </div>
             <div class="version-tile">
               <span>后端版本</span>
@@ -141,54 +310,65 @@ onMounted(() => {
         </div>
       </section>
 
-      <section class="surface-card storage-card">
-        <div class="surface-head">
-          <div>
-            <div class="surface-title">数据存储</div>
-            <div class="surface-sub">数据库、缓存与业务记录</div>
+      <section class="surface-card storage-card settings-card-wide">
+        <div class="surface-head settings-card-head">
+          <div class="head-left">
+            <span class="card-icon"><el-icon><Coin /></el-icon></span>
+            <div>
+              <div class="surface-title">数据存储</div>
+              <div class="surface-sub">数据库、Redis 缓存与当前账号的业务记录</div>
+            </div>
           </div>
           <el-tag
             v-if="storage"
             size="small"
-            :type="storage.database?.healthy?.ok ? 'success' : 'danger'"
+            :type="storageHealthy ? 'success' : 'danger'"
             effect="plain"
+            round
           >
-            {{ storage.database?.healthy?.ok ? '连接正常' : '连接异常' }}
+            {{ storageHealthy ? '连接正常' : '连接异常' }}
           </el-tag>
         </div>
         <div class="surface-body">
-          <div v-if="storage" class="kv-list">
-            <div class="kv-row">
-              <span class="kv-key">数据库后端</span>
-              <span class="kv-val">{{ storage.database?.backend || '—' }}</span>
+          <template v-if="storage">
+            <div class="storage-overview">
+              <div class="storage-block">
+                <div class="storage-block-title">
+                  <el-icon><Coin /></el-icon>
+                  <span>数据库</span>
+                  <el-tag size="small" type="info" effect="plain">{{ storage.database?.backend || '—' }}</el-tag>
+                </div>
+                <div class="storage-value mono">{{ storage.database?.url || '—' }}</div>
+                <div class="storage-caption">
+                  {{ backendLabel }} · {{ storageHealthy ? '连接正常' : '连接异常，请检查数据库配置' }}
+                </div>
+              </div>
+              <div class="storage-block">
+                <div class="storage-block-title">
+                  <el-icon><Connection /></el-icon>
+                  <span>Redis 缓存</span>
+                  <el-tag size="small" :type="redisState.type" effect="plain">{{ redisState.text }}</el-tag>
+                </div>
+                <div class="storage-value mono">{{ storage.redis?.url || '未配置' }}</div>
+                <div class="storage-caption">{{ redisState.desc }}</div>
+              </div>
             </div>
-            <div class="kv-row">
-              <span class="kv-key">连接地址</span>
-              <span class="kv-val mono">{{ storage.database?.url || '—' }}</span>
+
+            <div class="collections-section">
+              <div class="section-label">业务记录</div>
+              <div class="collection-grid">
+                <div v-for="item in collectionItems" :key="item.key" class="collection-item">
+                  <span>{{ item.label }}</span>
+                  <strong>{{ item.count ?? 0 }}</strong>
+                </div>
+              </div>
             </div>
-            <div class="kv-row">
-              <span class="kv-key">Redis 缓存</span>
-              <span class="kv-val">
-                <el-tag v-if="storage.redis?.enabled && storage.redis?.connected" size="small" type="success" effect="plain">已连接</el-tag>
-                <el-tag v-else-if="storage.redis?.enabled" size="small" type="warning" effect="plain">已配置但未连接（自动降级数据库）</el-tag>
-                <el-tag v-else size="small" type="info" effect="plain">未配置</el-tag>
-                <span v-if="storage.redis?.url" class="redis-url">{{ storage.redis.url }}</span>
-              </span>
+
+            <div class="settings-note">
+              本地默认 SQLite；线上通过 backend/.env 的 DATABASE_URL 切换 MySQL / PostgreSQL；配置 REDIS_URL 后可启用 Redis 缓存，Redis 不可用时自动回退到数据库。
             </div>
-            <div class="kv-row">
-              <span class="kv-key">业务记录</span>
-              <span class="kv-val">{{ collectionsText(storage) }}</span>
-            </div>
-            <div class="kv-row">
-              <span class="kv-key">作业资料 / 模板</span>
-              <span class="kv-val">
-                {{ storage.templates ?? 0 }} 个（模板、示例、参考资料的原文件与抽取文本均存数据库）
-              </span>
-            </div>
-          </div>
-          <div class="settings-note">
-            本地默认 SQLite；线上通过 backend/.env 的 DATABASE_URL 切换 MySQL / PostgreSQL；配置 REDIS_URL 后可启用 Redis 缓存，Redis 不可用时自动回退到数据库。
-          </div>
+          </template>
+          <div v-else class="storage-loading">正在读取存储状态…</div>
         </div>
       </section>
     </div>
@@ -196,35 +376,124 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.settings-grid {
+.settings-page {
+  gap: 18px;
+}
+.summary-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
 }
-.settings-strategy,
-.storage-card {
-  grid-column: 1 / -1;
+.summary-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 16px 15px;
+  border-radius: var(--app-card-radius);
+  border: 1px solid var(--app-border);
+  background: var(--el-bg-color);
+  box-shadow: var(--app-card-shadow);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
-.settings-strategy {
+.summary-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--el-color-primary-light-7);
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.1);
+}
+.summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  font-size: 19px;
+  color: #fff;
+}
+.tone-indigo {
+  background: linear-gradient(135deg, #6366f1, #818cf8);
+  box-shadow: 0 7px 16px rgba(99, 102, 241, 0.24);
+}
+.tone-violet {
+  background: linear-gradient(135deg, #8b5cf6, #c084fc);
+  box-shadow: 0 7px 16px rgba(139, 92, 246, 0.24);
+}
+.tone-teal {
+  background: linear-gradient(135deg, #14b8a6, #2dd4bf);
+  box-shadow: 0 7px 16px rgba(20, 184, 166, 0.22);
+}
+.tone-amber {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  box-shadow: 0 7px 16px rgba(245, 158, 11, 0.22);
+}
+.summary-content {
+  min-width: 0;
+  flex: 1;
+}
+.summary-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.summary-value {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.summary-value-model {
+  font-size: 16px;
+}
+.summary-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inline-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--el-color-danger);
+}
+.inline-dot.ok {
+  background: var(--el-color-success);
+}
+.strategy-card {
   overflow: hidden;
 }
-.setting-feature {
+.strategy-body {
+  padding: 18px 20px 0;
+}
+.strategy-main {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding-bottom: 14px;
+  padding-bottom: 16px;
 }
 .feature-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 13px;
   color: #fff;
-  font-size: 20px;
+  font-size: 22px;
   background: linear-gradient(135deg, #6366f1, #8b5cf6);
   box-shadow: 0 8px 18px rgba(99, 102, 241, 0.26);
 }
@@ -232,48 +501,246 @@ onMounted(() => {
   flex: 1;
   min-width: 0;
 }
+.feature-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .feature-title {
   font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 .feature-desc {
+  max-width: 780px;
   margin-top: 4px;
   font-size: 12.5px;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--el-text-color-secondary);
 }
-.strategy-status {
+.strategy-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+.strategy-control-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.strategy-control-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.strategy-control-sub {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+.strategy-tips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 -20px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+.tip-item {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 10px 20px;
-  border-top: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  border-right: 1px solid var(--el-border-color-lighter);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.tip-item:last-child {
+  border-right: none;
+}
+.tip-item.active {
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color);
+  font-weight: 600;
+}
+.tip-item.warning {
+  color: var(--el-color-warning);
+}
+.tip-item .el-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.settings-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.settings-card-wide {
+  grid-column: 1 / -1;
+}
+.settings-card-head {
+  align-items: center;
+}
+.head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--brand-primary);
+  background: var(--el-color-primary-light-9);
+  font-size: 17px;
+}
+.model-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: linear-gradient(135deg, var(--el-fill-color-lighter), var(--el-fill-color));
+}
+.model-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  color: #fff;
+  font-size: 19px;
+  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+  box-shadow: 0 6px 14px rgba(139, 92, 246, 0.24);
+}
+.model-info {
+  min-width: 0;
+  flex: 1;
+}
+.model-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-provider {
+  margin-top: 2px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #94a3b8;
+.status-badge {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-dark);
 }
-.status-dot.on {
-  background: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+.status-badge.ok {
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
+}
+.info-list {
+  margin-top: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  overflow: hidden;
+}
+.info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.info-row:last-child {
+  border-bottom: none;
+}
+.info-key {
+  width: 82px;
+  flex-shrink: 0;
+  color: var(--el-text-color-secondary);
+}
+.info-val {
+  flex: 1;
+  min-width: 0;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+.info-row-note {
+  background: var(--el-fill-color-lighter);
+}
+.brand-panel {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: linear-gradient(135deg, var(--el-fill-color-lighter), var(--el-fill-color));
+}
+.brand-logo {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  object-fit: contain;
+}
+.brand-info {
+  min-width: 0;
+}
+.brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+.brand-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--brand-primary);
+}
+.brand-desc {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--el-text-color-secondary);
 }
 .version-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  margin-top: 14px;
 }
 .version-tile {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px;
-  border-radius: 12px;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 11px;
   border: 1px solid var(--el-border-color-lighter);
   background: var(--el-fill-color-lighter);
 }
@@ -282,20 +749,87 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
 }
 .version-tile strong {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+.storage-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.storage-block {
+  min-width: 0;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+.storage-block-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.storage-block-title .el-icon {
+  color: var(--el-text-color-secondary);
+}
+.storage-value {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+.storage-caption {
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--el-text-color-secondary);
+}
+.collections-section {
+  margin-top: 16px;
+}
+.section-label {
+  margin-bottom: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 9px;
+}
+.collection-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.collection-item strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
 }
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-}
-.redis-url {
-  display: inline-block;
-  margin-left: 8px;
-  font-size: 11.5px;
-  color: var(--el-text-color-secondary);
-  word-break: break-all;
 }
 .settings-note {
   margin-top: 16px;
@@ -307,16 +841,59 @@ onMounted(() => {
   line-height: 1.7;
   color: var(--el-text-color-secondary);
 }
+.storage-loading {
+  padding: 26px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+@media (max-width: 1100px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 900px) {
-  .settings-grid {
+  .settings-columns {
     grid-template-columns: 1fr;
   }
-  .settings-strategy,
-  .storage-card {
+  .settings-card-wide {
     grid-column: auto;
   }
-  .setting-feature {
+  .strategy-main {
     flex-wrap: wrap;
+  }
+  .strategy-control {
+    margin-left: 60px;
+  }
+  .strategy-tips {
+    grid-template-columns: 1fr;
+  }
+  .tip-item {
+    border-right: none;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  .tip-item:last-child {
+    border-bottom: none;
+  }
+  .storage-overview {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .strategy-control {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .info-row {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .info-key {
+    width: auto;
   }
 }
 </style>
