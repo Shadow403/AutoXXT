@@ -273,6 +273,7 @@ class StudentProfile(BaseModel):
     hobbies: str = ""
     personality: str = ""
     writing_style: str = ""
+    answer_detail: int = 2
     course_experience: str = ""
     growth_experience: str = ""
     strengths: str = ""
@@ -297,6 +298,7 @@ class StudentProfileUpdate(BaseModel):
     hobbies: str | None = None
     personality: str | None = None
     writing_style: str | None = None
+    answer_detail: int | None = None
     course_experience: str | None = None
     growth_experience: str | None = None
     strengths: str | None = None

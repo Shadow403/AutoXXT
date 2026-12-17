@@ -35,9 +35,39 @@ const saving = ref(false)
 const generating = ref(false)
 const syncing = ref(false)
 const updatedAt = ref('')
+const answerDetail = ref(2)
+
+const answerDetailMarks = {
+  1: '很精简',
+  2: '较精简',
+  3: '适中',
+  4: '较详细',
+  5: '很详细'
+}
+
+function normalizeAnswerDetail(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 2
+  return Math.min(5, Math.max(1, Math.round(n)))
+}
+
+function answerDetailLabel() {
+  return answerDetailMarks[normalizeAnswerDetail(answerDetail.value)]
+}
+
+function answerDetailHint() {
+  return {
+    1: '只保留最核心的要点，尽量用 1～2 句话，不展开、不举例。',
+    2: '答案长度不长但基本合理：2～4 句话或一个简短段落覆盖主要要点，不写冗长背景或长篇分点。',
+    3: '给出中等详略的完整答案：把关键要点说明白，适度展开原因或依据。',
+    4: '在主要要点之外适当补充原因、例子或推导，层次清晰，较完整。',
+    5: '逐点展开论述，补充依据、例子与必要的推导，内容充分、逻辑严密。'
+  }[normalizeAnswerDetail(answerDetail.value)]
+}
 
 function applyProfile(data) {
   for (const f of fields) form[f] = data?.[f] || ''
+  answerDetail.value = normalizeAnswerDetail(data?.answer_detail)
   updatedAt.value = data?.updated_at || ''
 }
 
@@ -53,7 +83,10 @@ async function load(silent = false) {
 }
 
 function payload() {
-  return Object.fromEntries(fields.map((f) => [f, form[f] || '']))
+  return {
+    ...Object.fromEntries(fields.map((f) => [f, form[f] || ''])),
+    answer_detail: normalizeAnswerDetail(answerDetail.value)
+  }
 }
 
 async function saveProfile(showMessage = true) {
@@ -286,6 +319,37 @@ onMounted(load)
       </div>
     </section>
 
+    <section class="surface-card answer-detail-card">
+      <div class="section-head">
+        <div class="section-head-left">
+          <div class="section-icon"><el-icon><EditPen /></el-icon></div>
+          <div>
+            <div class="section-title">答案详细度</div>
+            <div class="section-sub">
+              AI 以你本人身份回答简答题等主观题时的篇幅；题目或模板明确要求字数时优先遵守题目要求
+            </div>
+          </div>
+        </div>
+        <el-tag type="primary" effect="plain" round>{{ answerDetailLabel() }}</el-tag>
+      </div>
+      <div class="surface-body">
+        <div class="answer-detail-slider">
+          <el-slider
+            v-model="answerDetail"
+            :min="1"
+            :max="5"
+            :step="1"
+            :marks="answerDetailMarks"
+            :show-tooltip="false"
+            show-stops
+          />
+        </div>
+        <div class="answer-detail-hint">
+          <strong>当前「{{ answerDetailLabel() }}」：</strong>{{ answerDetailHint() }}
+        </div>
+      </div>
+    </section>
+
     <section class="surface-card">
       <div class="section-head">
         <div class="section-head-left">
@@ -397,6 +461,29 @@ onMounted(load)
   margin-left: 4px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.answer-detail-card .section-head {
+  flex-wrap: wrap;
+}
+.answer-detail-slider {
+  padding: 6px 14px 34px;
+}
+.answer-detail-slider :deep(.el-slider__marks-text) {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+.answer-detail-hint {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+.answer-detail-hint strong {
+  color: var(--el-text-color-primary);
 }
 @media (max-width: 600px) {
   .section-head {

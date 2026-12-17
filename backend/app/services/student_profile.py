@@ -23,6 +23,7 @@ PROFILE_FIELDS: tuple[str, ...] = (
     "hobbies",
     "personality",
     "writing_style",
+    "answer_detail",
     "course_experience",
     "growth_experience",
     "strengths",
@@ -44,6 +45,7 @@ FIELD_LABELS: dict[str, str] = {
     "hobbies": "兴趣爱好",
     "personality": "性格特点",
     "writing_style": "写作风格",
+    "answer_detail": "答案详细度",
     "course_experience": "课程学习经历/感受",
     "growth_experience": "成长经历与重要事件",
     "strengths": "优点与擅长",
@@ -51,6 +53,46 @@ FIELD_LABELS: dict[str, str] = {
     "goals": "目标与规划",
     "extra_info": "其他补充",
 }
+
+# ---- 答案详细度：1 很精简 / 2 较精简（默认）/ 3 适中 / 4 较详细 / 5 很详细 ----
+ANSWER_DETAIL_DEFAULT = 2
+ANSWER_DETAIL_LABELS: dict[int, str] = {
+    1: "很精简",
+    2: "较精简",
+    3: "适中",
+    4: "较详细",
+    5: "很详细",
+}
+
+
+def normalize_answer_detail(value: Any) -> int:
+    """把答案详细度规范为 1~5 的整数，缺失/非法值回落到默认「较精简」2。"""
+    try:
+        level = int(str(value).strip())
+    except (TypeError, ValueError):
+        return ANSWER_DETAIL_DEFAULT
+    return max(1, min(5, level))
+
+
+def answer_detail_label(value: Any) -> str:
+    return ANSWER_DETAIL_LABELS[normalize_answer_detail(value)]
+
+
+def answer_detail_instruction(value: Any) -> str:
+    """生成注入 AI 答案的详细度约束文本。"""
+    level = normalize_answer_detail(value)
+    label = ANSWER_DETAIL_LABELS[level]
+    guidance = {
+        1: "只给最核心的结论或要点，尽量用 1-2 句话，不展开、不举例。",
+        2: "答案长度不长但基本合理：用 2-4 句话或一个简短段落覆盖主要要点即可，不写冗长背景，不做长篇分点论述。",
+        3: "给出中等详略的完整答案：用 4-6 句话或简短分段，把关键要点说明白，适度展开原因或依据。",
+        4: "给出较详细的答案：在主要要点之外，适当补充原因、例子或推导，层次清晰，篇幅较完整。",
+        5: "给出详细、完整的答案：逐点展开论述，补充依据、例子与必要的推导，确保逻辑严密、内容充分。",
+    }[level]
+    return (
+        f"当前答案详细度为「{label}」：{guidance}"
+        "若题目或模板明确规定了字数、篇幅或作答结构，以题目/模板要求为准。"
+    )
 
 
 def _clean(value: Any) -> str:
@@ -78,6 +120,7 @@ def default_profile(
         data["student_id"] = ""
         data["uid"] = _clean(default_uid) or owner
         data["school"] = _clean(default_school)
+    data["answer_detail"] = str(ANSWER_DETAIL_DEFAULT)
     data["updated_at"] = ""
     return data
 
@@ -114,6 +157,7 @@ def load_student_profile(
             and not _clean(data.get("student_id"))
         ):
             data["student_id"] = _clean(settings.student_id)
+    data["answer_detail"] = str(normalize_answer_detail(data.get("answer_detail")))
     return data
 
 
@@ -133,6 +177,7 @@ def save_student_profile(
     for field in PROFILE_FIELDS:
         if field in values and values[field] is not None:
             data[field] = _clean(values[field])
+    data["answer_detail"] = str(normalize_answer_detail(data.get("answer_detail")))
     data["updated_at"] = datetime.now().isoformat()
     config_store.for_user(owner).save(PROFILE_KEY, data)
     return data

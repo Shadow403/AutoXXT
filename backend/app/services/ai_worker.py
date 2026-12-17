@@ -27,9 +27,11 @@ from app.services.notice_processor import extract_text_from_bytes
 from app.services.report_gen import generate_report
 from app.services.session import build_client, session_manager
 from app.services.student_profile import (
+    answer_detail_instruction,
     apply_student_placeholders,
     effective_persona_prompt,
     load_student_profile,
+    normalize_answer_detail,
 )
 from app.services.submission_agent import (
     detect_authoritative_requirement,
@@ -108,6 +110,7 @@ class AIProvider(ABC):
     name = "base"
     persona: str = ""
     student_profile: dict[str, Any] = {}
+    answer_detail: int = 2
 
     def set_student_context(
         self,
@@ -117,6 +120,7 @@ class AIProvider(ABC):
         """注入「模拟学生本人」提示词与结构化档案。"""
         self.persona = persona or ""
         self.student_profile = profile or {}
+        self.answer_detail = normalize_answer_detail(self.student_profile.get("answer_detail"))
 
     async def generate_persona_prompt(self, profile_text: str) -> str:
         """根据学生档案文本生成可复用的人格提示词。"""
@@ -242,6 +246,7 @@ class OpenAICompatibleProvider(AIProvider):
         self.timeout = settings.ai_timeout
         self.persona = ""
         self.student_profile = {}
+        self.answer_detail = 2
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -348,15 +353,45 @@ class OpenAICompatibleProvider(AIProvider):
             prompt += (
                 "请按要求分三段输出，三段必须严格使用以下标签，不要使用 markdown 代码块：\n"
                 "<thinking>\n用 2-4 句简洁中文写出你的分析思路（客观题可 1-2 句）：如题干关键信息、涉及的考点/知识点、如何确定答案或组织答案要点。不要在这里直接给出完整最终答案。\n</thinking>\n"
-                "<answer>\n只写最终答案：选择题仅返回选项字母，判断题返回“正确/错误”，简答题给出完整解答正文。\n</answer>\n"
+                "<answer>\n只写最终答案：选择题仅返回选项字母，判断题返回“正确/错误”，简答题给出符合【答案详细度】要求的解答正文。\n</answer>\n"
                 "<reason>\n用 1-2 句中文给出简略解答原因/依据（为什么是这个答案）。\n</reason>"
             )
         else:
             prompt += (
                 "请直接给出最终答案（选择题仅返回选项字母，判断题返回“正确/错误”，"
-                "简答题给出完整解答），不要解释过程。"
+                "简答题给出符合【答案详细度】要求的解答正文），不要解释过程。"
+            )
+        if question.qtype == "short":
+            prompt += (
+                "\n\n【简答题特别要求（必须遵守）】\n"
+                "这是主观作答题：请以学生本人第一人称「我」作答，结合【学生真实档案事实】中的性格特点、写作风格、"
+                "学习经历与真实感受来组织语言和内容，使答案带有该学生本人的语气、思维习惯和个人特点；"
+                "不要写成千篇一律的教科书或 AI 模板答案，不要自称 AI，也不要提及“模拟/扮演”；"
+                "只结合与题目相关的档案信息，不要生硬堆砌；不得编造档案中未提供的具体奖项、身份、经历或精确事实。\n"
+                f"{answer_detail_instruction(self.answer_detail)}"
             )
         return prompt
+
+    def _student_fact_lines(self) -> list[str]:
+        """把学生档案中与主观作答风格相关的真实字段整理为提示词事实。"""
+        profile = self.student_profile or {}
+        specs = (
+            ("personality", "性格特点"),
+            ("writing_style", "写作风格"),
+            ("hobbies", "兴趣爱好"),
+            ("course_experience", "课程学习经历与真实感受"),
+            ("growth_experience", "成长经历与重要事件（可结合使用）"),
+            ("strengths", "优点与擅长"),
+            ("weaknesses", "不足与困惑"),
+            ("goals", "目标与规划"),
+            ("extra_info", "其他补充"),
+        )
+        lines: list[str] = []
+        for key, label in specs:
+            value = str(profile.get(key) or "").strip()
+            if value:
+                lines.append(f"- {label}：{value}")
+        return lines
 
     def _answer_system_prompt(self) -> str:
         system_prompt = "你是学习通作业答题助手，正在模拟学生本人完成作业，只输出最终答案。"
@@ -372,6 +407,15 @@ class OpenAICompatibleProvider(AIProvider):
                 "请严格以上述学生本人的身份、口吻、经历和价值观作答；"
                 "客观题优先保证正确，主观题使用第一人称并体现个人特点，不要自称 AI。"
             )
+        facts = self._student_fact_lines()
+        if facts:
+            system_prompt += (
+                "\n\n【学生真实档案事实（主观题必须结合使用）】\n"
+                + "\n".join(facts)
+                + "\n简答题等主观作答题必须结合作答者本人的性格特点、写作风格与相关学习/成长经历来组织内容与语气；"
+                "客观题只需要保证正确答案。只使用与题目相关的档案信息，不得编造档案未提供的具体经历。"
+            )
+        system_prompt += "\n\n【答案详细度】\n" + answer_detail_instruction(self.answer_detail)
         return system_prompt
 
     async def answer(
