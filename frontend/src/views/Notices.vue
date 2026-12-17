@@ -67,6 +67,7 @@ function assignmentStatusType(status) {
 // ---- 列表筛选 / 排序 / 分页（与作业列表一致）----
 const filterCourse = ref('')
 const filterKind = ref('')
+const filterReadStatus = ref('')
 const filterKeyword = ref('')
 const filterDate = ref([])
 const noticeSort = ref('newest')
@@ -97,6 +98,8 @@ const filteredNotices = computed(() => {
     } else if (filterKind.value && n.kind !== filterKind.value) {
       return false
     }
+    if (filterReadStatus.value === 'unread' && n.is_read) return false
+    if (filterReadStatus.value === 'read' && !n.is_read) return false
     if (keyword) {
       const haystack = `${n.title || ''} ${n.content || ''} ${n.course_name || ''} ${n.creator || ''}`.toLowerCase()
       if (!haystack.includes(keyword)) return false
@@ -109,9 +112,6 @@ const filteredNotices = computed(() => {
   })
   const kindWeight = { file: 0, online: 1, other: 2 }
   list.sort((a, b) => {
-    // 未读优先：未读通知始终排在已读通知上方
-    const readDiff = Number(Boolean(a.is_read)) - Number(Boolean(b.is_read))
-    if (readDiff !== 0) return readDiff
     if (noticeSort.value === 'oldest') {
       return noticeTime(a).localeCompare(noticeTime(b))
     }
@@ -133,7 +133,7 @@ const pagedNotices = computed(() => {
 
 function onPageChange() {}
 
-watch([filterCourse, filterKind, filterKeyword, filterDate, noticeSort, pageSize], () => {
+watch([filterCourse, filterKind, filterReadStatus, filterKeyword, filterDate, noticeSort, pageSize], () => {
   page.value = 1
 })
 
@@ -262,6 +262,13 @@ onMounted(() => {
               <el-option v-for="k in kindOptions" :key="k.value" :label="k.label" :value="k.value" />
             </el-select>
           </div>
+          <div class="filter-field">
+            <span class="filter-label">消息状态</span>
+            <el-select v-model="filterReadStatus" placeholder="全部状态" clearable>
+              <el-option label="未读" value="unread" />
+              <el-option label="已读" value="read" />
+            </el-select>
+          </div>
           <div class="filter-field filter-field-wide">
             <span class="filter-label">搜索</span>
             <el-input v-model="filterKeyword" placeholder="搜索标题 / 内容 / 课程 / 发送人" clearable>
@@ -321,7 +328,6 @@ onMounted(() => {
         <el-table-column label="类型" width="125">
           <template #default="{ row }">
             <span class="notice-kind">
-              <span v-if="!row.is_read" class="notice-unread-dot" title="未读"></span>
               <el-tag :type="kindTagType(row)" size="small" effect="plain">
                 {{ kindText(row) }}
               </el-tag>
@@ -330,9 +336,15 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="通知标题" min-width="250">
           <template #default="{ row }">
-            <el-link type="primary" :underline="false" @click.stop="handleRowClick(row)">
+            <el-link
+              type="primary"
+              :underline="false"
+              :class="{ 'notice-title-unread': !row.is_read }"
+              @click.stop="handleRowClick(row)"
+            >
               {{ row.title || '（无标题通知）' }}
             </el-link>
+            <span v-if="!row.is_read" class="notice-unread-badge">未读</span>
             <div v-if="row.content" class="notice-content-preview">{{ row.content }}</div>
           </template>
         </el-table-column>
@@ -526,7 +538,7 @@ onMounted(() => {
 }
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
 }
 .filter-field {
@@ -589,12 +601,20 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
 }
-.notice-unread-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--el-color-danger);
-  flex-shrink: 0;
+.notice-title-unread {
+  font-weight: 600;
+}
+.notice-unread-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--brand-primary);
+  background: rgba(129, 140, 248, 0.14);
+  vertical-align: 1px;
 }
 .notice-content-preview {
   margin-top: 3px;
