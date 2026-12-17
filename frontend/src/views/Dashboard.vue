@@ -1777,45 +1777,48 @@ onUnmounted(() => {
       </div>
 
       <template #footer>
-        <el-button
-          v-if="currentTask?.report_id"
-          type="primary"
-          plain
-          @click="goReport"
-        >
-          查看作业报告
-        </el-button>
-        <!-- 完成后操作：驳回并重做 / 通过并提交 -->
-        <template v-if="currentTask?.status === 'done'">
-          <el-button :loading="reviewing" @click="onReject">驳回并重做</el-button>
-          <el-button type="primary" :loading="reviewing" @click="onApprove">
-            通过并提交
-          </el-button>
-        </template>
-        <!-- 失败重试 -->
-        <el-button
-          v-else-if="currentTask?.status === 'failed'"
-          type="primary"
-          @click="runFromDetail"
-        >
-          重试
-        </el-button>
-        <!-- 未发起任务：AI 代做按钮 -->
-        <el-tooltip
-          v-else-if="!currentTask"
-          :disabled="canRun"
-          content="已完成 / 待批阅的作业不可代做"
-          placement="top"
-        >
-          <el-button
-            type="primary"
-            :disabled="!canRun"
-            @click="runFromDetail"
-          >
-            AI 代做
-          </el-button>
-        </el-tooltip>
-        <el-button @click="detailVisible = false">关闭</el-button>
+        <div class="detail-footer">
+          <div class="detail-footer-left">
+            <el-button
+              v-if="currentTask?.report_id"
+              type="primary"
+              plain
+              @click="goReport"
+            >
+              查看作业报告
+            </el-button>
+          </div>
+          <div class="detail-footer-right">
+            <el-button @click="detailVisible = false">关闭</el-button>
+            <template v-if="currentTask?.status === 'done'">
+              <el-button :loading="reviewing" @click="onReject">驳回并重做</el-button>
+              <el-button type="primary" :loading="reviewing" @click="onApprove">
+                通过并提交
+              </el-button>
+            </template>
+            <el-button
+              v-else-if="currentTask?.status === 'failed'"
+              type="primary"
+              @click="runFromDetail"
+            >
+              重试
+            </el-button>
+            <el-tooltip
+              v-else-if="!currentTask"
+              :disabled="canRun"
+              content="已完成 / 待批阅的作业不可代做"
+              placement="top"
+            >
+              <el-button
+                type="primary"
+                :disabled="!canRun"
+                @click="runFromDetail"
+              >
+                AI 代做
+              </el-button>
+            </el-tooltip>
+          </div>
+        </div>
       </template>
     </el-dialog>
 
@@ -2464,6 +2467,28 @@ onUnmounted(() => {
   margin-top: 10px;
   padding-left: 0;
   font-size: 12.5px;
+}
+.detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.detail-footer-left,
+.detail-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.detail-footer-left .el-button,
+.detail-footer-right .el-button {
+  margin-left: 0;
+}
+.detail-footer-right {
+  margin-left: auto;
 }
 .qa-card {
   position: relative;
