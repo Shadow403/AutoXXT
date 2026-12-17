@@ -54,6 +54,7 @@ def generate_report(
     now = datetime.now()
     total = len(questions)
     answered = sum(1 for q in questions if q.answer)
+    # score 表示答案覆盖/作答完成比例（0~100 的百分比），不是老师评分
     score = round(answered / total * 100) if total else 0
 
     summary = {
@@ -77,7 +78,7 @@ def generate_report(
         f"- 课程：{assignment.course_name}",
         f"- 目标作业：{assignment.title}（ID: {assignment.assignment_id}）",
         f"- 生成时间：{now.strftime('%Y-%m-%d %H:%M:%S')}",
-        f"- 答题统计：共 {total} 题，已作答 {answered} 题，预估得分 {score}",
+        f"- 答题统计：共 {total} 题，已作答 {answered} 题，作答完成度 {score}%",
         f"- AI 提供方：{provider}（模型：{model}）",
         f"- 耗时：{elapsed:.2f} 秒",
         f"- 提交策略：{'自动提交' if auto_submit else '等待人工审核'}",

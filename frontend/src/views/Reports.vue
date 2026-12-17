@@ -61,7 +61,7 @@ const reportStats = computed(() => {
     .map((r) => r.score)
     .filter((v) => typeof v === 'number' && Number.isFinite(v))
   const avgScore = scores.length
-    ? (scores.reduce((sum, value) => sum + value, 0) / scores.length).toFixed(1)
+    ? `${(scores.reduce((sum, value) => sum + value, 0) / scores.length).toFixed(1)}%`
     : '—'
   return { total, courses, withDocx, avgScore }
 })
@@ -256,6 +256,20 @@ function qtypeLabel(qtype) {
   }[qtype] || qtype || '题目'
 }
 
+function completionLabel(summary) {
+  const score = Number(summary?.score ?? 0)
+  if (score >= 100) return '全部作答'
+  if (score > 0) return '部分作答'
+  return '未作答'
+}
+
+function completionTagType(summary) {
+  const score = Number(summary?.score ?? 0)
+  if (score >= 100) return 'success'
+  if (score > 0) return 'warning'
+  return 'danger'
+}
+
 const canOpenAssignment = computed(() => {
   const id = String(detail.value?.assignment_id || '')
   return Boolean(id && !id.startsWith('notice_'))
@@ -303,9 +317,9 @@ onMounted(loadReports)
         <div class="report-stat-sub">包含生成文档的报告</div>
       </div>
       <div class="report-stat-card">
-        <div class="report-stat-label">平均预估分</div>
+        <div class="report-stat-label">平均作答完成度</div>
         <div class="report-stat-value">{{ reportStats.avgScore }}</div>
-        <div class="report-stat-sub">基于已有预估得分的报告</div>
+        <div class="report-stat-sub">全部报告的作答完成比例均值</div>
       </div>
     </div>
 
@@ -360,7 +374,7 @@ onMounted(loadReports)
             <el-select v-model="reportSort">
               <el-option label="最新生成" value="newest" />
               <el-option label="最早生成" value="oldest" />
-              <el-option label="按预估得分" value="score" />
+              <el-option label="按作答完成度" value="score" />
               <el-option label="按标题" value="title" />
             </el-select>
           </div>
@@ -418,11 +432,17 @@ onMounted(loadReports)
             <span v-else class="text-muted">在线作答</span>
           </template>
         </el-table-column>
-        <el-table-column label="预估得分" width="130">
+        <el-table-column label="作答完成度" width="150">
           <template #default="{ row }">
-            <el-tag v-if="row.score != null" size="small" :type="row.score >= 80 ? 'success' : 'warning'" effect="plain">
-              {{ row.score }} / {{ row.total }}
+            <el-tag
+              v-if="row.score != null"
+              size="small"
+              :type="row.score >= 100 ? 'success' : row.score > 0 ? 'warning' : 'danger'"
+              effect="plain"
+            >
+              {{ row.score }}%
             </el-tag>
+            <span v-if="row.score != null && row.total != null" class="report-total-hint">共 {{ row.total }} 题</span>
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
@@ -487,16 +507,19 @@ onMounted(loadReports)
         <template v-else-if="detail">
           <aside class="report-side">
             <section class="report-side-section report-score-card">
-              <div class="report-side-label">预估得分</div>
+              <div class="report-side-label">作答完成度</div>
               <div class="report-score">
-                {{ detail.summary.score }}<span>/ {{ detail.summary.total }}</span>
+                {{ detail.summary.score }}<span>%</span>
+              </div>
+              <div class="report-completion-sub">
+                已作答 {{ detail.summary.answered ?? 0 }} / {{ detail.summary.total ?? 0 }} 题
               </div>
               <el-tag
                 size="small"
-                :type="detail.summary.score >= 80 ? 'success' : 'warning'"
+                :type="completionTagType(detail.summary)"
                 effect="plain"
               >
-                {{ detail.summary.score >= 80 ? '表现良好' : '建议复核' }}
+                {{ completionLabel(detail.summary) }}
               </el-tag>
             </section>
 
@@ -742,6 +765,12 @@ onMounted(loadReports)
 .report-inline-tag {
   margin-left: 6px;
   vertical-align: 1px;
+}
+.report-total-hint {
+  margin-left: 6px;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
 }
 :deep(.clickable-row) {
   cursor: pointer;
@@ -1041,6 +1070,11 @@ onMounted(loadReports)
   margin-left: 4px;
   font-size: 14px;
   font-weight: 500;
+  color: var(--el-text-color-secondary);
+}
+.report-completion-sub {
+  margin: -4px 0 10px;
+  font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 .report-note {
