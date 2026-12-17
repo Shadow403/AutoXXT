@@ -11,6 +11,7 @@ const loading = ref(false)
 const loadedOnce = ref(false)
 const detailVisible = ref(false)
 const selectedNotice = ref(null)
+const suppressHover = ref(false)
 
 const kindMap = {
   file: { text: '文件型作业', type: 'warning' },
@@ -175,11 +176,17 @@ async function markRead(notice) {
 
 function clearTableHover() {
   // Element Plus 在弹窗打开/关闭时可能残留 hover-row 状态，导致已读行仍显示为高亮选中样式
+  suppressHover.value = true
   nextTick(() => {
     document
       .querySelectorAll('.page-shell .el-table__body tr.hover-row')
       .forEach((tr) => tr.classList.remove('hover-row'))
   })
+}
+
+function onTableMouseMove() {
+  // 退出弹窗后先不显示行悬停高亮，直到用户真正移动鼠标；避免弹窗关闭时指针所在行被误认为选中
+  if (suppressHover.value) suppressHover.value = false
 }
 
 function openDetail(notice) {
@@ -262,7 +269,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <section class="surface-card">
+    <section class="surface-card" @mousemove="onTableMouseMove">
       <div class="filter-panel">
         <div class="filter-grid">
           <div class="filter-field">
@@ -339,7 +346,7 @@ onMounted(() => {
         row-key="notice_id"
         row-class-name="clickable-row"
         :row-style="noticeRowStyle"
-        class="content-fade"
+        :class="['content-fade', { 'suppress-row-hover': suppressHover }]"
         @row-click="handleRowClick"
       >
         <el-table-column label="类型" width="118">
@@ -592,6 +599,10 @@ onMounted(() => {
 }
 :deep(.clickable-row) {
   cursor: pointer;
+}
+:deep(.suppress-row-hover .el-table__body tr:hover > td.el-table__cell),
+:deep(.suppress-row-hover .el-table__body tr.hover-row > td.el-table__cell) {
+  background-color: transparent !important;
 }
 .course-cell {
   color: var(--el-text-color-regular);
