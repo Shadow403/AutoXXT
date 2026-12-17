@@ -59,6 +59,7 @@ from app.services.chaoxing_work import (
     build_attachment_iframe_html,
     build_form_data,
     build_submit_url,
+    describe_unavailable_work_page,
     parse_work_page,
 )
 from app.utils.logger import logger
@@ -698,9 +699,13 @@ class ChaoxingClient(ChaoxingClientBase):
             page_resp.raise_for_status()
             page_html = page_resp.text
             page_url = str(page_resp.url)
-            parsed = parse_work_page(page_html)
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "message": f"读取学习通提交页失败：{exc}"}
+        try:
+            parsed = parse_work_page(page_html)
+        except ValueError as exc:
+            reason = describe_unavailable_work_page(page_html)
+            return {"ok": False, "message": reason or f"读取学习通提交页失败：{exc}"}
 
         questions_meta = parsed.get("questions", [])
         if not questions_meta:

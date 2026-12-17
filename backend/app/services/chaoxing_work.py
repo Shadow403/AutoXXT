@@ -152,6 +152,55 @@ def parse_work_page(page_html: str) -> dict[str, Any]:
     }
 
 
+def _parse_work_window_time(raw: str, now):
+    from datetime import datetime
+
+    s = str(raw or "").strip().replace("：", ":").replace("/", "-")
+    s = re.sub(r"\s+", " ", s)
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"):
+        try:
+            dt = datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+        return dt
+    try:
+        return datetime.strptime(f"{now.year}-{s}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        pass
+    return None
+
+
+def describe_unavailable_work_page(page_html: str, now=None) -> str:
+    """解释为什么提交页没有 submitForm：优先识别作答时间已截止/尚未开始。"""
+    from datetime import datetime
+
+    current = now or datetime.now()
+    text = re.sub(r"<script\b.*?</script>|<style\b.*?</style>", " ", page_html or "", flags=re.I | re.S)
+    text = html_lib.unescape(re.sub(r"<[^>]+>", " ", text))
+    text = re.sub(r"\s+", " ", text).strip()
+    m = re.search(
+        r"作答时间\s*[:：]?\s*"
+        r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}|\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})"
+        r"\s*至\s*"
+        r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}|\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})",
+        text,
+    )
+    if m:
+        start = _parse_work_window_time(m.group(1), current)
+        end = _parse_work_window_time(m.group(2), current)
+        if end and current > end:
+            return f"作业已超过截止时间（截止时间：{end.strftime('%Y-%m-%d %H:%M')}），无法提交"
+        if start and current < start:
+            return f"作业尚未开始作答（开始时间：{start.strftime('%Y-%m-%d %H:%M')}），暂不可提交"
+    if any(word in text for word in ("已过截止时间", "已截止", "已结束", "超出作答时间")):
+        return "作业已截止，无法提交"
+    if any(word in text for word in ("尚未开始", "未开始作答", "作答时间未到")):
+        return "作业尚未开始作答，暂不可提交"
+    if "查看详情" in text or "作业详情" in text:
+        return "该作业当前无法提交（学习通返回了作业详情页，可能已过截止时间或尚未开始）"
+    return ""
+
+
 def build_submit_url(action: str, page_url: str, py_flag: str = "") -> str:
     """按页面 JS version()/saveAnswer() 规则补全提交 URL 的查询参数。"""
     absolute = urljoin(page_url, action)

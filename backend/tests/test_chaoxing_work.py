@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import datetime
 import json
 from urllib.parse import unquote
 
@@ -10,6 +11,7 @@ from app.services.chaoxing_work import (
     build_attachment_iframe_html,
     build_form_data,
     build_submit_url,
+    describe_unavailable_work_page,
     parse_work_page,
     text_to_editor_html,
 )
@@ -91,6 +93,26 @@ def test_judge_answer_encodes_to_chaoxing_boolean_values() -> None:
 def test_single_and_multi_choice_keep_letters() -> None:
     assert answer_to_form_value({"qtype": "single", "type_code": "0"}, "D") == "D"
     assert answer_to_form_value({"qtype": "multi", "type_code": "1"}, "A,B") == "A,B"
+
+
+def test_describe_expired_work_preview_page() -> None:
+    html = (
+        "<html><title>查看详情</title><body>"
+        "<div>作业详情</div><div>20261208-实验十</div>"
+        "<div>作答时间: 12-08 16:45 至 12-13 23:59</div>"
+        "<div>提交时，只能提交DOCX文档，文件名改为“学号-姓名-实验十”</div>"
+        "</body></html>"
+    )
+    msg = describe_unavailable_work_page(html, now=datetime(2026, 12, 18, 0, 27))
+    assert "已超过截止时间" in msg
+    assert "2026-12-13 23:59" in msg
+
+
+def test_describe_not_started_work_preview_page() -> None:
+    html = "<html><body>作答时间：2099-01-01 09:00 至 2099-01-01 11:00</body></html>"
+    msg = describe_unavailable_work_page(html, now=datetime(2026, 12, 18, 0, 27))
+    assert "尚未开始作答" in msg
+    assert "2026" in msg or "2099" in msg
 
 
 def test_attachment_iframe_html() -> None:
