@@ -470,6 +470,22 @@ async function removeTemplate(tpl) {
 async function doRunAssignment() {
   const a = detailAssignment.value
   if (!a || !canRun.value) return
+  if (isExpiredAssignment(a)) {
+    try {
+      await ElMessageBox.confirm(
+        `「${a.title}」已超过截止时间（${a.deadline}）。继续发起 AI 代做后，作答结果可能无法提交到学习通。是否仍要继续？`,
+        '作业已截止',
+        {
+          type: 'warning',
+          confirmButtonText: '仍要继续',
+          cancelButtonText: '取消',
+          closeOnClickModal: true
+        }
+      )
+    } catch (e) {
+      return
+    }
+  }
   try {
     const task = await runAssignment(a.assignment_id, autoSubmit.value ? true : false)
     currentTask.value = task
@@ -597,9 +613,33 @@ async function onRunAll() {
     ElMessage.info('暂无可代做的作业')
     return
   }
+  const normal = pending.filter((a) => !isExpiredAssignment(a))
+  const expired = pending.filter((a) => isExpiredAssignment(a))
+  const targets = [...normal]
+  if (expired.length) {
+    try {
+      await ElMessageBox.confirm(
+        `当前选中的作业中有 ${expired.length} 个已超过截止时间（含「${expired[0].title}」）。继续发起 AI 代做后，这些作业的作答结果可能无法提交到学习通。是否仍要继续？`,
+        '包含已截止作业',
+        {
+          type: 'warning',
+          confirmButtonText: '仍要继续',
+          cancelButtonText: '取消',
+          closeOnClickModal: true
+        }
+      )
+      targets.push(...expired)
+    } catch (e) {
+      /* 用户取消：只跳过已截止作业，不影响其他正常作业 */
+    }
+  }
+  if (!targets.length) {
+    ElMessage.info('已取消发起已截止作业的代做')
+    return
+  }
   try {
     let started = 0
-    for (const a of pending) {
+    for (const a of targets) {
       try {
         await runAssignment(a.assignment_id, autoSubmit.value ? true : false)
         started += 1
