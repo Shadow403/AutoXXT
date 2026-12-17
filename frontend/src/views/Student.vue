@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, nextTick, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   getStudentProfile,
@@ -81,6 +81,24 @@ function answerDetailExample() {
     4: '印象最深的是大一的高数课。刚开学时我习惯照抄板书、考前刷题，但第一次月考成绩并不理想。后来我试着课前预习，把没看懂的地方标出来；上课重点听这些内容；课后按题型整理错题，写清错误原因和正确思路。遇到卡住的问题，我会先自己推导，再和室友讨论或请教老师。坚持半个学期后，我逐渐跟上了课堂节奏，期末成绩也比第一次月考提高了不少。这让我明白，大学学习更需要主动思考和及时复盘。',
     5: '印象最深的是大一上学期的高数课。刚入学时我仍沿用高中的学习方式：上课忙着抄板书，课后靠刷题，不会的题就跳过，结果第一次月考成绩并不理想，一度有些焦虑。后来我注意到老师讲新内容时总会先解释思路，再逐步推导公式，于是尝试改变：课前花二十分钟预习，把看不懂的定义和例题做上标记；上课重点听自己标记的地方；课后按章节整理错题，写清错误原因和正确思路；遇到反复卡住的问题，先自己完整推导一遍，再和室友讨论或去办公室请教老师。这样坚持了半个学期，我逐渐能跟上课堂节奏，期末成绩比第一次月考提高了不少。更重要的是，我学会了先理解再记忆、遇到问题及时复盘，这为后续学习专业课打下了基础。'
   }[normalizeAnswerDetail(answerDetail.value)] || ''
+}
+
+async function selectAnswerDetail(value) {
+  answerDetail.value = value
+  // 较详细 / 很详细会展开较长示例，等待布局更新后把主滚动区滚到底部
+  if (value < 4) return
+  await nextTick()
+  await new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  })
+  const scroller = document.querySelector('.main')
+  if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
+    return
+  }
+  if (typeof window !== 'undefined') {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
+  }
 }
 
 const displayName = computed(() => String(form.name || '').trim() || '未填写姓名')
@@ -434,7 +452,7 @@ onMounted(load)
               :aria-checked="normalizeAnswerDetail(answerDetail) === opt.value"
               class="detail-level"
               :class="{ active: normalizeAnswerDetail(answerDetail) === opt.value }"
-              @click="answerDetail = opt.value"
+              @click="selectAnswerDetail(opt.value)"
             >
               <span class="detail-level-bars" aria-hidden="true">
                 <i v-for="n in 5" :key="n" :class="{ on: n <= opt.value }"></i>
