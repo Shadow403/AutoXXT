@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   listReports,
@@ -11,13 +12,14 @@ import {
 import RefreshControls from '@/components/RefreshControls.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 
+const router = useRouter()
 const reports = ref([])
 const loading = ref(false)
 const loadedOnce = ref(false)
 const detailVisible = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
-const activeTab = ref('markdown')
+const activeTab = ref('answers')
 const previewHtml = ref('')
 const sourcePreviewHtml = ref('')
 const previewLoading = ref(false)
@@ -29,6 +31,7 @@ const filePreviewIndex = ref(0)
 // ---- 列表筛选 / 排序 / 分页（与作业列表一致）----
 const filterCourse = ref('')
 const filterFormat = ref('')
+const filterType = ref('')
 const filterKeyword = ref('')
 const filterDate = ref([])
 const reportSort = ref('newest')
@@ -50,6 +53,19 @@ const formatOptions = computed(() => {
   return [...set].sort()
 })
 
+const reportStats = computed(() => {
+  const total = reports.value.length
+  const courses = new Set(reports.value.map((r) => r.course_name).filter(Boolean)).size
+  const withDocx = reports.value.filter((r) => Boolean(r.docx_path)).length
+  const scores = reports.value
+    .map((r) => r.score)
+    .filter((v) => typeof v === 'number' && Number.isFinite(v))
+  const avgScore = scores.length
+    ? (scores.reduce((sum, value) => sum + value, 0) / scores.length).toFixed(1)
+    : '—'
+  return { total, courses, withDocx, avgScore }
+})
+
 const filteredReports = computed(() => {
   const keyword = filterKeyword.value.trim().toLowerCase()
   const list = reports.value.filter((r) => {
@@ -61,6 +77,13 @@ const filteredReports = computed(() => {
       } else if (!formats.includes(filterFormat.value)) {
         return false
       }
+    }
+    if (filterType.value === 'online') {
+      if ((r.submission_formats || []).length || r.docx_path) return false
+    } else if (filterType.value === 'docx') {
+      if (!r.docx_path) return false
+    } else if (filterType.value === 'submission') {
+      if (!(r.submission_formats || []).length) return false
     }
     if (keyword) {
       const haystack = `${r.assignment_title || ''} ${r.course_name || ''}`.toLowerCase()
@@ -95,7 +118,7 @@ const pagedReports = computed(() => {
 
 function onPageChange() {}
 
-watch([filterCourse, filterFormat, filterKeyword, filterDate, reportSort, pageSize], () => {
+watch([filterCourse, filterFormat, filterType, filterKeyword, filterDate, reportSort, pageSize], () => {
   page.value = 1
 })
 
@@ -115,12 +138,13 @@ async function openDetail(row) {
   detailVisible.value = true
   detailLoading.value = true
   detail.value = null
-  activeTab.value = 'markdown'
+  activeTab.value = 'answers'
   previewHtml.value = ''
   sourcePreviewHtml.value = ''
   hasSource.value = false
   try {
     detail.value = await getReport(row.report_id)
+    activeTab.value = detail.value?.answers?.length ? 'answers' : 'markdown'
     // 有 docx 时自动预加载预览（完成文件 + 源模板）
     if (detail.value?.docx_path) {
       hasSource.value = !!detail.value?.source_docx_path
@@ -222,6 +246,28 @@ function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString()
 }
 
+function qtypeLabel(qtype) {
+  return {
+    single: '单选题',
+    multi: '多选题',
+    judge: '判断题',
+    fill: '填空题',
+    short: '简答题'
+  }[qtype] || qtype || '题目'
+}
+
+const canOpenAssignment = computed(() => {
+  const id = String(detail.value?.assignment_id || '')
+  return Boolean(id && !id.startsWith('notice_'))
+})
+
+function goAssignment() {
+  const id = detail.value?.assignment_id
+  if (!id) return
+  detailVisible.value = false
+  router.push({ path: '/', query: { assignment: String(id) } })
+}
+
 onMounted(loadReports)
 </script>
 
@@ -237,6 +283,29 @@ onMounted(loadReports)
       </div>
       <div class="page-actions">
         <RefreshControls :on-refresh="loadReports" />
+      </div>
+    </div>
+
+    <div class="report-stats">
+      <div class="report-stat-card">
+        <div class="report-stat-label">报告总数</div>
+        <div class="report-stat-value">{{ reportStats.total }}</div>
+        <div class="report-stat-sub">全部已生成的作答报告</div>
+      </div>
+      <div class="report-stat-card">
+        <div class="report-stat-label">课程数量</div>
+        <div class="report-stat-value">{{ reportStats.courses }}</div>
+        <div class="report-stat-sub">已产生报告的课程</div>
+      </div>
+      <div class="report-stat-card">
+        <div class="report-stat-label">DOCX 文档</div>
+        <div class="report-stat-value">{{ reportStats.withDocx }}</div>
+        <div class="report-stat-sub">包含生成文档的报告</div>
+      </div>
+      <div class="report-stat-card">
+        <div class="report-stat-label">平均预估分</div>
+        <div class="report-stat-value">{{ reportStats.avgScore }}</div>
+        <div class="report-stat-sub">基于已有预估得分的报告</div>
       </div>
     </div>
 
@@ -259,6 +328,14 @@ onMounted(loadReports)
                 :value="f"
               />
               <el-option label="无提交文件" value="__none__" />
+            </el-select>
+          </div>
+          <div class="filter-field">
+            <span class="filter-label">报告类型</span>
+            <el-select v-model="filterType" placeholder="全部类型" clearable>
+              <el-option label="在线作答" value="online" />
+              <el-option label="文档报告（DOCX）" value="docx" />
+              <el-option label="含提交文件" value="submission" />
             </el-select>
           </div>
           <div class="filter-field filter-field-wide">
@@ -313,6 +390,7 @@ onMounted(loadReports)
         v-else
         :data="pagedReports"
         empty-text="暂无报告"
+        row-key="report_id"
         row-class-name="clickable-row"
         class="content-fade"
         @row-click="openDetail"
@@ -489,6 +567,53 @@ onMounted(loadReports)
 
           <main class="report-main">
             <el-tabs v-model="activeTab" class="report-tabs">
+              <el-tab-pane name="answers">
+                <template #label>
+                  <span>作答详情</span>
+                  <span v-if="detail.answers?.length" class="report-tab-count">{{ detail.answers.length }}</span>
+                </template>
+                <div v-if="!detail.answers?.length" class="report-answers-empty">
+                  <el-empty description="该报告没有逐题作答记录" :image-size="72" />
+                </div>
+                <div v-else class="report-answers">
+                  <article
+                    v-for="(q, idx) in detail.answers"
+                    :key="q.index ?? idx"
+                    class="report-answer-card"
+                  >
+                    <div class="report-answer-head">
+                      <span class="report-answer-no">第 {{ q.index ?? idx + 1 }} 题</span>
+                      <el-tag size="small" effect="plain">{{ qtypeLabel(q.qtype) }}</el-tag>
+                      <el-tag
+                        v-if="q.confidence != null"
+                        size="small"
+                        type="info"
+                        effect="plain"
+                        class="report-answer-conf"
+                      >
+                        置信度 {{ Math.round(Number(q.confidence) * 100) }}%
+                      </el-tag>
+                    </div>
+                    <div class="report-answer-question">{{ q.title || '（无题干）' }}</div>
+                    <div v-if="q.options?.length" class="report-answer-options">
+                      <div v-for="(opt, oi) in q.options" :key="oi" class="report-answer-option">
+                        {{ opt }}
+                      </div>
+                    </div>
+                    <div class="report-answer-answer">
+                      <div class="report-answer-label">AI 作答</div>
+                      <div class="report-answer-text">{{ q.answer || '（未作答）' }}</div>
+                    </div>
+                    <details v-if="q.thinking" class="report-answer-fold">
+                      <summary>AI 思考过程</summary>
+                      <div class="report-answer-text report-answer-thinking">{{ q.thinking }}</div>
+                    </details>
+                    <div v-if="q.reason" class="report-answer-reason">
+                      <span class="report-answer-reason-label">解答原因</span>{{ q.reason }}
+                    </div>
+                  </article>
+                </div>
+              </el-tab-pane>
               <el-tab-pane label="文字报告" name="markdown">
                 <div class="report-md">
                   <pre>{{ detail.markdown }}</pre>
@@ -529,6 +654,14 @@ onMounted(loadReports)
 
       <template #footer>
         <el-button
+          v-if="canOpenAssignment"
+          type="primary"
+          plain
+          @click="goAssignment"
+        >
+          查看原作业
+        </el-button>
+        <el-button
           v-if="detail?.docx_path"
           type="success"
           plain
@@ -551,12 +684,43 @@ onMounted(loadReports)
 </template>
 
 <style scoped>
+.report-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.report-stat-card {
+  padding: 15px 18px;
+  border-radius: var(--app-card-radius);
+  border: 1px solid var(--app-border);
+  background: var(--el-bg-color);
+  box-shadow: var(--app-card-shadow);
+}
+.report-stat-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.report-stat-value {
+  margin-top: 5px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+.report-stat-sub {
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
 .filter-panel {
   padding: 18px 20px 6px;
 }
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
 }
 .filter-field {
@@ -612,11 +776,142 @@ onMounted(loadReports)
   .filter-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .report-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 760px) {
   .filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .report-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .report-stat-card {
+    padding: 12px 14px;
+  }
+}
+.report-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-lighter);
+}
+.report-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.report-answers-empty {
+  padding: 30px 0;
+}
+.report-answer-card {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+.report-answer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.report-answer-no {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+.report-answer-conf {
+  margin-left: 0;
+}
+.report-answer-question {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.75;
+  color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.report-answer-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--el-text-color-regular);
+}
+.report-answer-option {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.report-answer-answer {
+  margin-top: 12px;
+}
+.report-answer-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.report-answer-text {
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--el-text-color-regular);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.report-answer-fold {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+}
+.report-answer-fold summary {
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.report-answer-fold summary:hover {
+  color: var(--brand-primary);
+}
+.report-answer-thinking {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+.report-answer-reason {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.report-answer-reason-label {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
 }
 .detail-dialog-head {
   min-width: 0;
