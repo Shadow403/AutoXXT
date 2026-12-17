@@ -12,6 +12,7 @@ from app.services.chaoxing_work import (
     build_form_data,
     build_submit_url,
     describe_unavailable_work_page,
+    parse_work_window,
     parse_work_page,
     text_to_editor_html,
 )
@@ -113,6 +114,12 @@ def test_describe_not_started_work_preview_page() -> None:
     msg = describe_unavailable_work_page(html, now=datetime(2026, 12, 18, 0, 27))
     assert "尚未开始作答" in msg
     assert "2026" in msg or "2099" in msg
+
+
+def test_parse_work_window_returns_start_and_end() -> None:
+    html = "<html><body>作答时间: 12-08 16:45 至 12-13 23:59</body></html>"
+    window = parse_work_window(html, now=datetime(2026, 12, 18, 0, 27))
+    assert window == {"start": "2026-12-08 16:45", "end": "2026-12-13 23:59"}
 
 
 def test_attachment_iframe_html() -> None:

@@ -170,14 +170,14 @@ def _parse_work_window_time(raw: str, now):
     return None
 
 
-def describe_unavailable_work_page(page_html: str, now=None) -> str:
-    """解释为什么提交页没有 submitForm：优先识别作答时间已截止/尚未开始。"""
-    from datetime import datetime
-
-    current = now or datetime.now()
+def _work_page_text(page_html: str) -> str:
     text = re.sub(r"<script\b.*?</script>|<style\b.*?</style>", " ", page_html or "", flags=re.I | re.S)
     text = html_lib.unescape(re.sub(r"<[^>]+>", " ", text))
-    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _extract_work_window(page_html: str, current):
+    text = _work_page_text(page_html)
     m = re.search(
         r"作答时间\s*[:：]?\s*"
         r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}|\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})"
@@ -188,10 +188,46 @@ def describe_unavailable_work_page(page_html: str, now=None) -> str:
     if m:
         start = _parse_work_window_time(m.group(1), current)
         end = _parse_work_window_time(m.group(2), current)
-        if end and current > end:
-            return f"作业已超过截止时间（截止时间：{end.strftime('%Y-%m-%d %H:%M')}），无法提交"
-        if start and current < start:
-            return f"作业尚未开始作答（开始时间：{start.strftime('%Y-%m-%d %H:%M')}），暂不可提交"
+        return start, end
+    # 考试/部分作业页使用「开始时间：YYYY-... 结束时间：YYYY-...」格式
+    ms = re.search(
+        r"开始时间\s*[:：]\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})", text
+    )
+    me = re.search(
+        r"结束时间\s*[:：]\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})", text
+    )
+    if ms or me:
+        start = _parse_work_window_time(ms.group(1), current) if ms else None
+        end = _parse_work_window_time(me.group(1), current) if me else None
+        return start, end
+    return None, None
+
+
+def parse_work_window(page_html: str, now=None) -> dict[str, str]:
+    """读取作业页里的作答时间窗口，返回 YYYY-MM-DD HH:MM 格式的开始/结束时间。"""
+    from datetime import datetime
+
+    current = now or datetime.now()
+    start, end = _extract_work_window(page_html, current)
+    out: dict[str, str] = {}
+    if start is not None:
+        out["start"] = start.strftime("%Y-%m-%d %H:%M")
+    if end is not None:
+        out["end"] = end.strftime("%Y-%m-%d %H:%M")
+    return out
+
+
+def describe_unavailable_work_page(page_html: str, now=None) -> str:
+    """解释为什么提交页没有 submitForm：优先识别作答时间已截止/尚未开始。"""
+    from datetime import datetime
+
+    current = now or datetime.now()
+    text = _work_page_text(page_html)
+    start, end = _extract_work_window(page_html, current)
+    if end and current > end:
+        return f"作业已超过截止时间（截止时间：{end.strftime('%Y-%m-%d %H:%M')}），无法提交"
+    if start and current < start:
+        return f"作业尚未开始作答（开始时间：{start.strftime('%Y-%m-%d %H:%M')}），暂不可提交"
     if any(word in text for word in ("已过截止时间", "已截止", "已结束", "超出作答时间")):
         return "作业已截止，无法提交"
     if any(word in text for word in ("尚未开始", "未开始作答", "作答时间未到")):

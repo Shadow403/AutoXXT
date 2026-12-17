@@ -29,6 +29,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 import time
@@ -60,6 +61,7 @@ from app.services.chaoxing_work import (
     build_form_data,
     build_submit_url,
     describe_unavailable_work_page,
+    parse_work_window,
     parse_work_page,
 )
 from app.utils.logger import logger
@@ -420,6 +422,34 @@ class ChaoxingClient(ChaoxingClientBase):
         if course is not None:
             assignments = [a for a in assignments if a.course_id == course.course_id]
         return assignments
+
+    async def resolve_missing_deadlines(self, assignments: list[Assignment]) -> None:
+        """为缺少截止时间的未提交/待重做作业，从作业详情页的「作答时间」补全截止时间。
+
+        学习通 all-task 列表只对仍有剩余时间的作业显示截止倒计时；已截止的作业
+        不显示时间，必须读取详情页/预览页的「作答时间」才能判断是否已被截止。
+        """
+        targets = [
+            a for a in assignments
+            if not str(a.deadline or "").strip()
+            and a.status in {"未提交", "待重做"}
+            and str(a.url or "").startswith("http")
+        ]
+        if not targets:
+            return
+        semaphore = asyncio.Semaphore(5)
+
+        async def fill(assignment: Assignment) -> None:
+            async with semaphore:
+                try:
+                    resp = await self._client.get(assignment.url)
+                    window = parse_work_window(resp.text)
+                    if window.get("end"):
+                        assignment.deadline = window["end"]
+                except Exception:  # noqa: BLE001
+                    return
+
+        await asyncio.gather(*(fill(a) for a in targets))
 
     @staticmethod
     def _parse_all_task(html: str) -> list[Assignment]:

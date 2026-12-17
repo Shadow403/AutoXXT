@@ -98,6 +98,15 @@ async def list_assignments(
         notices_payload: list[dict[str, Any]] | None = None
         try:
             assignments = await client.list_assignments()
+            # 列表里已截止的作业不显示倒计时，需从详情页补全截止时间，供前端显示「已截止」
+            resolve_deadlines = getattr(client, "resolve_missing_deadlines", None)
+            if callable(resolve_deadlines):
+                try:
+                    await resolve_deadlines(assignments)
+                except Exception as exc:  # noqa: BLE001
+                    from app.utils.logger import logger
+
+                    logger.warning("补全作业截止时间失败：{}", exc)
             # 用收件箱「作业开始」通知反查作业创建时间，同时预热通知缓存
             publish: dict[str, str] = {}
             try:

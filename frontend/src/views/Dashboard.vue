@@ -67,15 +67,15 @@ const courseOptions = computed(() => {
   return [...set]
 })
 
-const statusOptions = ['未提交', '待重做', '待批阅', '已完成']
+const statusOptions = ['未提交', '已截止', '待重做', '待批阅', '已完成']
 
 // 作业状态排序权重：未提交 0（最前）→ 待重做 1 → 待批阅 2 → 已完成 3（最后）
-const assignmentStatusWeight = { 未提交: 0, 待重做: 1, 待批阅: 2, 已完成: 3 }
+const assignmentStatusWeight = { 未提交: 0, 已截止: 1, 待重做: 2, 待批阅: 3, 已完成: 4 }
 
 const filteredAssignments = computed(() => {
   const list = assignments.value.filter((a) => {
     if (filterCourse.value && a.course_name !== filterCourse.value) return false
-    if (filterStatus.value && a.status !== filterStatus.value) return false
+    if (filterStatus.value && displayAssignmentStatus(a) !== filterStatus.value) return false
     if (filterDeadline.value?.length === 2 && a.deadline) {
       const day = String(a.deadline).slice(0, 10)
       if (day < filterDeadline.value[0] || day > filterDeadline.value[1]) return false
@@ -193,8 +193,8 @@ function rowStatus(row) {
     return map[t.status] || { text: t.status, type: 'info' }
   }
   return {
-    text: row.status,
-    type: statusType(row.status)
+    text: displayAssignmentStatus(row),
+    type: statusType(displayAssignmentStatus(row))
   }
 }
 
@@ -1065,7 +1065,21 @@ function statusType(status) {
   if (status === '未提交') return 'warning'
   if (status === '待重做') return 'danger'
   if (status === '待批阅') return 'primary'
+  if (status === '已截止') return 'info'
   return 'info'
+}
+
+function isExpiredAssignment(assignment) {
+  if (!assignment) return false
+  if (!['未提交', '待重做'].includes(assignment.status)) return false
+  if (!assignment.deadline) return false
+  const time = new Date(String(assignment.deadline).replace(' ', 'T')).getTime()
+  return Number.isFinite(time) && time < Date.now()
+}
+
+function displayAssignmentStatus(assignment) {
+  if (!assignment) return ''
+  return isExpiredAssignment(assignment) ? '已截止' : assignment.status
 }
 
 function taskStatusLabel(status) {
@@ -1216,9 +1230,20 @@ onUnmounted(() => {
         </el-table-column>
         <el-table-column label="状态" width="110" align="right">
           <template #default="{ row }">
-            <el-tag :type="rowStatus(row).type" effect="light" size="small" class="status-tag">
-              {{ rowStatus(row).text }}
-            </el-tag>
+            <div class="assignment-status-cell">
+              <el-tag :type="rowStatus(row).type" effect="light" size="small" class="status-tag">
+                {{ rowStatus(row).text }}
+              </el-tag>
+              <el-tag
+                v-if="isExpiredAssignment(row) && rowStatus(row).text !== '已截止'"
+                type="info"
+                effect="plain"
+                size="small"
+                class="status-tag expired-assignment-tag"
+              >
+                已截止
+              </el-tag>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -1249,11 +1274,11 @@ onUnmounted(() => {
             <span class="detail-dialog-title">{{ detailData?.title || '作业详情' }}</span>
             <el-tag
               v-if="detailAssignment"
-              :type="statusType(detailAssignment.status)"
+              :type="statusType(displayAssignmentStatus(detailAssignment))"
               size="small"
               effect="light"
             >
-              {{ detailAssignment.status }}
+              {{ displayAssignmentStatus(detailAssignment) }}
             </el-tag>
           </div>
           <div v-if="detailData" class="detail-dialog-sub">
@@ -1919,6 +1944,15 @@ onUnmounted(() => {
   height: 24px;
   line-height: 1;
   white-space: nowrap;
+}
+.assignment-status-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.expired-assignment-tag {
+  opacity: 0.9;
 }
 .detail-dialog-head {
   min-width: 0;
