@@ -74,14 +74,34 @@ const formatOptions = computed(() => {
 const reportStats = computed(() => {
   const total = reports.value.length
   const courses = new Set(reports.value.map((r) => r.course_name).filter(Boolean)).size
-  const withDocx = reports.value.filter((r) => Boolean(r.docx_path)).length
+  const formatCounts = {}
+  let documentTotal = 0
+  for (const report of reports.value) {
+    const formats = new Set(
+      (report.submission_formats || [])
+        .map((f) => String(f || '').toLowerCase())
+        .filter(Boolean)
+    )
+    // docx_path 表示附带生成的文档；若提交格式里已有 docx 则不重复计数
+    if (report.docx_path) formats.add('docx')
+    for (const fmt of formats) {
+      formatCounts[fmt] = (formatCounts[fmt] || 0) + 1
+      documentTotal += 1
+    }
+  }
+  const documentFormats = documentTotal
+    ? Object.entries(formatCounts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([fmt, count]) => `${fmt.toUpperCase()} ${count}`)
+        .join(' · ')
+    : '暂无生成文档'
   const scores = reports.value
     .map((r) => r.score)
     .filter((v) => typeof v === 'number' && Number.isFinite(v))
   const avgScore = scores.length
     ? `${(scores.reduce((sum, value) => sum + value, 0) / scores.length).toFixed(1)}%`
     : '—'
-  return { total, courses, withDocx, avgScore }
+  return { total, courses, documentTotal, documentFormats, avgScore }
 })
 
 const filteredReports = computed(() => {
@@ -363,6 +383,13 @@ function completionTagType(summary) {
   return 'danger'
 }
 
+function completionClass(score) {
+  const n = Number(score ?? 0)
+  if (n >= 100) return 'is-full'
+  if (n > 0) return 'is-partial'
+  return 'is-none'
+}
+
 const canOpenAssignment = computed(() => {
   const id = String(detail.value?.assignment_id || '')
   return Boolean(id && !id.startsWith('notice_'))
@@ -418,9 +445,9 @@ onMounted(loadFromQuery)
         <div class="report-stat-sub">已产生报告的课程</div>
       </div>
       <div class="report-stat-card">
-        <div class="report-stat-label">DOCX 文档</div>
-        <div class="report-stat-value">{{ reportStats.withDocx }}</div>
-        <div class="report-stat-sub">包含生成文档的报告</div>
+        <div class="report-stat-label">生成文档总数</div>
+        <div class="report-stat-value">{{ reportStats.documentTotal }}</div>
+        <div class="report-stat-sub">{{ reportStats.documentFormats }}</div>
       </div>
       <div class="report-stat-card">
         <div class="report-stat-label">平均作答完成度</div>
@@ -538,17 +565,20 @@ onMounted(loadFromQuery)
             <span v-else class="text-muted">在线作答</span>
           </template>
         </el-table-column>
-        <el-table-column label="作答完成度" width="150">
+        <el-table-column label="作答完成度" width="180">
           <template #default="{ row }">
-            <el-tag
-              v-if="row.score != null"
-              size="small"
-              :type="row.score >= 100 ? 'success' : row.score > 0 ? 'warning' : 'danger'"
-              effect="plain"
-            >
-              {{ row.score }}%
-            </el-tag>
-            <span v-if="row.score != null && row.total != null" class="report-total-hint">共 {{ row.total }} 题</span>
+            <div v-if="row.score != null" class="report-completion-cell" :class="completionClass(row.score)">
+              <div class="report-completion-head">
+                <span class="report-completion-value">{{ row.score }}%</span>
+                <span v-if="row.total != null" class="report-completion-total">共 {{ row.total }} 题</span>
+              </div>
+              <div class="report-completion-track">
+                <div
+                  class="report-completion-fill"
+                  :style="{ width: `${Math.min(100, Math.max(0, Number(row.score) || 0))}%` }"
+                ></div>
+              </div>
+            </div>
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
@@ -989,11 +1019,56 @@ onMounted(loadFromQuery)
   margin-left: 6px;
   vertical-align: 1px;
 }
-.report-total-hint {
-  margin-left: 6px;
+.report-completion-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 140px;
+  min-width: 0;
+}
+.report-completion-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.report-completion-value {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--el-color-success);
+  font-variant-numeric: tabular-nums;
+}
+.report-completion-total {
   font-size: 11.5px;
   color: var(--el-text-color-secondary);
   white-space: nowrap;
+}
+.report-completion-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--el-fill-color-darker, var(--el-fill-color));
+  overflow: hidden;
+}
+.report-completion-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--el-color-success);
+  transition: width 0.3s ease;
+}
+.report-completion-cell.is-partial .report-completion-value {
+  color: var(--el-color-warning);
+}
+.report-completion-cell.is-partial .report-completion-fill {
+  background: var(--el-color-warning);
+}
+.report-completion-cell.is-none .report-completion-value {
+  color: var(--el-color-danger);
+}
+.report-completion-cell.is-none .report-completion-fill {
+  background: var(--el-color-danger);
 }
 :deep(.clickable-row) {
   cursor: pointer;
