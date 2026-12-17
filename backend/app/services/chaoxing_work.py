@@ -193,21 +193,30 @@ def answer_to_form_value(meta: dict[str, Any], answer: str) -> str:
     type_code = str(meta.get("type_code") or "")
     qtype = str(meta.get("qtype") or "")
     text = str(answer or "")
-    if qtype in {"single", "multi", "judge"} or type_code in {"0", "1", "3"}:
+    # 判断题：学习通页面选项 span 的 data 值是 true / false（正确 / 错误），不是 A / B。
+    if qtype == "judge" or type_code == "3":
+        t = text.strip()
+        t_lower = t.lower()
+        if t_lower in {"true", "t", "1", "正确", "对", "是", "√", "a", "a对选择", "a对"}:
+            return "true"
+        if t_lower in {"false", "f", "0", "错误", "错", "否", "×", "b", "b错选择", "b错"}:
+            return "false"
+        if "正确" in t or t == "对":
+            return "true"
+        if "错误" in t or "错" in t:
+            return "false"
+        return t
+    if qtype in {"single", "multi"} or type_code in {"0", "1"}:
         letters = re.findall(r"(?<![A-Za-z])([A-Z])(?![A-Za-z])", text)
         if qtype == "single":
             return letters[0] if letters else text.strip()[:1]
         if qtype == "multi":
             return ",".join(dict.fromkeys(letters)) if letters else text.strip()
-        if qtype == "judge":
-            if letters:
-                return letters[0]
-            t = text.strip()
-            if t in {"正确", "对", "是", "true", "True", "T", "√"}:
-                return "A"
-            if t in {"错误", "错", "否", "false", "False", "F", "×"}:
-                return "B"
-            return t
+        # type_code 能识别题型但 qtype 缺失时的兜底
+        if type_code == "0":
+            return letters[0] if letters else text.strip()[:1]
+        if type_code == "1":
+            return ",".join(dict.fromkeys(letters)) if letters else text.strip()
     return text_to_editor_html(text)
 
 

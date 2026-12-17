@@ -6,6 +6,7 @@ import json
 from urllib.parse import unquote
 
 from app.services.chaoxing_work import (
+    answer_to_form_value,
     build_attachment_iframe_html,
     build_form_data,
     build_submit_url,
@@ -75,6 +76,21 @@ def test_build_submit_url_adds_parameters() -> None:
 def test_text_to_editor_html() -> None:
     html = text_to_editor_html("# 标题\n第一段\n\n第二段 <b>&")
     assert html == "<p>标题<br>第一段</p><p>第二段 &lt;b&gt;&amp;</p>"
+
+
+def test_judge_answer_encodes_to_chaoxing_boolean_values() -> None:
+    meta = {"qtype": "judge", "type_code": "3"}
+    assert answer_to_form_value(meta, "正确") == "true"
+    assert answer_to_form_value(meta, "错误") == "false"
+    assert answer_to_form_value(meta, "对") == "true"
+    assert answer_to_form_value(meta, "错") == "false"
+    assert answer_to_form_value(meta, "A") == "true"
+    assert answer_to_form_value(meta, "B") == "false"
+
+
+def test_single_and_multi_choice_keep_letters() -> None:
+    assert answer_to_form_value({"qtype": "single", "type_code": "0"}, "D") == "D"
+    assert answer_to_form_value({"qtype": "multi", "type_code": "1"}, "A,B") == "A,B"
 
 
 def test_attachment_iframe_html() -> None:
