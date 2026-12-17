@@ -102,15 +102,20 @@ async def password_login(req: PasswordLoginRequest) -> LoginResult:
         result.get("cookies", []),
     )
     school = str(profile.get("school") or "").strip()
-    if school:
+    avatar = str(profile.get("avatar") or "").strip()
+    if school or avatar:
         sd = session_manager.get(session_id) or {}
-        sd["school"] = school
+        if school:
+            sd["school"] = school
+        if avatar:
+            sd["avatar"] = avatar
         session_manager.store.save(session_id, sd)
     return LoginResult(
         token=session_id,
         uid=profile.get("uid", ""),
         nickname=profile.get("nickname", ""),
         school=school,
+        avatar=avatar,
     )
 
 
@@ -134,6 +139,7 @@ async def restore_login(req: RestoreLoginRequest) -> LoginResult:
     old_nickname = str(data.get("nickname") or "").strip()
     nickname = str(fresh.get("nickname") or "").strip()
     school = str(fresh.get("school") or "").strip()
+    avatar = str(fresh.get("avatar") or data.get("avatar") or "").strip()
     uid = str(fresh.get("uid") or data.get("uid") or "").strip()
     # 真实学习通 Cookie 失效时页面会回到登录页：无昵称/无学校，只剩 UID cookie；
     # 若原会话有真实昵称而现在只剩默认“学习通用户”，判定凭证过期（不删除历史记录由前端处理）。
@@ -152,6 +158,7 @@ async def restore_login(req: RestoreLoginRequest) -> LoginResult:
             "uid": uid,
             "nickname": nickname or old_nickname or "学习通用户",
             "school": school or str(data.get("school") or ""),
+            "avatar": avatar,
         }
     )
     session_manager.store.save(token, data)
@@ -160,6 +167,7 @@ async def restore_login(req: RestoreLoginRequest) -> LoginResult:
         uid=uid,
         nickname=str(data.get("nickname") or "学习通用户"),
         school=str(data.get("school") or ""),
+        avatar=avatar,
     )
 
 
@@ -175,16 +183,19 @@ async def profile(token: str = Depends(require_confirmed)) -> Profile:
     nickname = fresh.get("nickname") or data.get("nickname", "")
     uid = fresh.get("uid") or data.get("uid", "")
     school = str(fresh.get("school") or data.get("school") or "")
+    avatar = str(fresh.get("avatar") or data.get("avatar") or "")
     if (nickname and nickname != data.get("nickname")) or (
         school and school != data.get("school")
-    ):
+    ) or (avatar and avatar != data.get("avatar")):
         data["nickname"] = nickname
         data["uid"] = uid
         data["school"] = school
+        data["avatar"] = avatar
         session_manager.store.save(token, data)
     return Profile(
         uid=uid,
         nickname=nickname or "学习通用户",
         token=token,
         school=school,
+        avatar=avatar,
     )

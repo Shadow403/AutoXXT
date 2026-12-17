@@ -71,6 +71,7 @@ class LoginResult(BaseModel):
     uid: str
     nickname: str
     school: str = ""
+    avatar: str = ""
 
 
 class RestoreLoginRequest(BaseModel):
@@ -106,6 +107,7 @@ class Profile(BaseModel):
     nickname: str
     token: str
     school: str = ""
+    avatar: str = ""
 
 
 # ============================== 课程 / 作业 ==============================

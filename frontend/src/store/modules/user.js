@@ -24,6 +24,7 @@ const initialProfile = initialProfileEntry
       uid: initialProfileEntry.uid,
       nickname: initialProfileEntry.nickname,
       school: initialProfileEntry.school,
+      avatar: initialProfileEntry.avatar || '',
       token: initialProfileEntry.token
     }
   : null
@@ -37,6 +38,7 @@ export const useUserStore = defineStore('user', {
   getters: {
     isLoggedIn: (state) => !!state.token,
     nickname: (state) => state.profile?.nickname || '未登录',
+    avatar: (state) => state.profile?.avatar || '',
     otherAccounts: (state) =>
       state.history.filter((h) => h.token !== state.token && h.uid !== state.profile?.uid)
   },
@@ -61,6 +63,7 @@ export const useUserStore = defineStore('user', {
         uid: String(account.uid),
         nickname: String(account.nickname || '学习通用户'),
         school: String(account.school || ''),
+        avatar: String(account.avatar || ''),
         token: String(account.token),
         last_login_at: new Date().toISOString()
       }
@@ -89,6 +92,7 @@ export const useUserStore = defineStore('user', {
           uid: res.uid || '',
           nickname: res.nickname || '学习通用户',
           school: res.school || '',
+          avatar: res.avatar || '',
           token: res.token || token
         }
       }

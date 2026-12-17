@@ -154,6 +154,30 @@ class ChaoxingClientBase(ABC):
     ) -> dict[str, Any]: ...
 
 
+def extract_avatar_url(html: str, uid: str = "") -> str:
+    """从学习通个人主页 HTML 中提取头像地址；找不到时回退到按 UID 拼接头像 URL。"""
+    for match in re.finditer(r"<img\b[^>]*>", html or "", re.IGNORECASE | re.DOTALL):
+        tag = match.group(0)
+        src_m = re.search(r'src=["\']([^"\']+)["\']', tag, re.IGNORECASE)
+        if not src_m:
+            continue
+        cls_m = re.search(r'class=["\']([^"\']*)["\']', tag, re.IGNORECASE)
+        cls = cls_m.group(1) if cls_m else ""
+        if re.search(r"(icon-head|head-img|avatar|head)", cls, re.IGNORECASE):
+            url = src_m.group(1).strip()
+            if url.startswith("//"):
+                url = "https:" + url
+            if url:
+                return url
+    m = re.search(r'(?:https?:)?//photo\.chaoxing\.com/p/[^"\'\s<>]+', html or "", re.IGNORECASE)
+    if m:
+        url = m.group(0)
+        return "https:" + url if url.startswith("//") else url
+    if uid:
+        return f"https://photo.chaoxing.com/p/{uid}_100"
+    return ""
+
+
 class ChaoxingClient(ChaoxingClientBase):
     """真实学习通客户端（基于 httpx）。"""
 
@@ -293,6 +317,7 @@ class ChaoxingClient(ChaoxingClientBase):
         # 真实姓名从个人主页解析（aria-label="账号:X" / name="uname" 等）。
         nickname = ""
         school = ""
+        avatar = ""
         try:
             resp = await self._client.get("https://i.chaoxing.com/base")
             html = resp.text
@@ -317,9 +342,17 @@ class ChaoxingClient(ChaoxingClientBase):
                 )
             if sm:
                 school = sm.group(1).strip()
+            avatar = extract_avatar_url(html, uid)
         except Exception:  # noqa: BLE001
             pass
-        return {"uid": uid, "nickname": nickname or "学习通用户", "school": school}
+        if not avatar and uid:
+            avatar = f"https://photo.chaoxing.com/p/{uid}_100"
+        return {
+            "uid": uid,
+            "nickname": nickname or "学习通用户",
+            "school": school,
+            "avatar": avatar,
+        }
 
     # ---- 业务 ----
 
@@ -802,7 +835,7 @@ class MockChaoxingClient(ChaoxingClientBase):
         }
 
     async def get_profile(self) -> dict[str, Any]:
-        return {"uid": self._uid, "nickname": self._nickname, "school": "Mock 大学"}
+        return {"uid": self._uid, "nickname": self._nickname, "school": "Mock 大学", "avatar": ""}
 
     async def list_courses(self) -> list[Course]:
         return [

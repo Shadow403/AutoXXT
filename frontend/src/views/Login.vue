@@ -34,6 +34,7 @@ async function finishLogin(res, fallbackNickname = '') {
       uid: res.uid || '',
       nickname: res.nickname || fallbackNickname || '学习通用户',
       school: res.school || '',
+      avatar: res.avatar || '',
       token: res.token
     }
   }
@@ -128,6 +129,7 @@ async function onHistoryLogin(account) {
         uid: res.uid || account.uid,
         nickname: res.nickname || account.nickname,
         school: res.school || account.school || '',
+        avatar: res.avatar || account.avatar || '',
         token: res.token || account.token
       }
     }

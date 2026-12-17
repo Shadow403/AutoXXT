@@ -157,7 +157,9 @@ onBeforeUnmount(() => {
           </el-tooltip>
           <el-dropdown @command="onUserCommand">
             <span class="user">
-              <el-avatar :size="28" class="avatar">{{ userStore.nickname[0] }}</el-avatar>
+              <el-avatar :size="28" class="avatar" :src="userStore.avatar || undefined">
+                {{ userStore.nickname[0] }}
+              </el-avatar>
               <span>{{ userStore.nickname }}</span>
             </span>
             <template #dropdown>
