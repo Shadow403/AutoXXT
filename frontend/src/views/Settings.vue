@@ -582,7 +582,21 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
+}
+.settings-columns > .surface-card {
+  display: flex;
+  flex-direction: column;
+}
+.settings-columns > .surface-card > .surface-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.about-card .surface-body {
+  justify-content: space-between;
+  gap: 14px;
 }
 .settings-card-wide {
   grid-column: 1 / -1;
@@ -697,14 +711,18 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 13px;
-  padding: 13px 14px;
+  padding: 16px 18px;
   border-radius: 12px;
   border: 1px solid var(--el-border-color-lighter);
   background: linear-gradient(135deg, var(--el-fill-color-lighter), var(--el-fill-color));
 }
+.about-card .brand-panel {
+  flex: 1;
+  align-items: center;
+}
 .brand-logo {
-  width: 42px;
-  height: 42px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   border-radius: 11px;
   object-fit: contain;
@@ -713,8 +731,9 @@ onMounted(() => {
   min-width: 0;
 }
 .brand-name {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--el-text-color-primary);
 }
 .brand-sub {
@@ -734,6 +753,7 @@ onMounted(() => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 14px;
+  flex-shrink: 0;
 }
 .version-tile {
   display: flex;
