@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { listNotices } from '@/api/notice'
+import { listNotices, markNoticeRead } from '@/api/notice'
 import RefreshControls from '@/components/RefreshControls.vue'
 
 const router = useRouter()
@@ -108,15 +108,21 @@ const filteredNotices = computed(() => {
     return true
   })
   const kindWeight = { file: 0, online: 1, other: 2 }
-  if (noticeSort.value === 'oldest') {
-    list.sort((a, b) => noticeTime(a).localeCompare(noticeTime(b)))
-  } else if (noticeSort.value === 'kind') {
-    list.sort((a, b) => (kindWeight[a.kind] ?? 9) - (kindWeight[b.kind] ?? 9))
-  } else if (noticeSort.value === 'title') {
-    list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN'))
-  } else {
-    list.sort((a, b) => noticeTime(b).localeCompare(noticeTime(a)))
-  }
+  list.sort((a, b) => {
+    // 未读优先：未读通知始终排在已读通知上方
+    const readDiff = Number(Boolean(a.is_read)) - Number(Boolean(b.is_read))
+    if (readDiff !== 0) return readDiff
+    if (noticeSort.value === 'oldest') {
+      return noticeTime(a).localeCompare(noticeTime(b))
+    }
+    if (noticeSort.value === 'kind') {
+      return (kindWeight[a.kind] ?? 9) - (kindWeight[b.kind] ?? 9)
+    }
+    if (noticeSort.value === 'title') {
+      return String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN')
+    }
+    return noticeTime(b).localeCompare(noticeTime(a))
+  })
   return list
 })
 
@@ -151,12 +157,25 @@ async function load(silent = false, manual = false) {
   }
 }
 
+async function markRead(notice) {
+  if (!notice || notice.is_read) return
+  // 先乐观更新界面，再持久化到当前账号；失败则恢复未读
+  notice.is_read = true
+  try {
+    await markNoticeRead(notice.notice_id)
+  } catch (e) {
+    notice.is_read = false
+  }
+}
+
 function openDetail(notice) {
+  markRead(notice)
   selectedNotice.value = notice
   detailVisible.value = true
 }
 
 function goAssignment(notice) {
+  markRead(notice)
   if (!notice?.assignment_id) {
     ElMessage.warning('未在作业列表中找到对应作业，请先到作业列表刷新后重试')
     return
@@ -166,6 +185,7 @@ function goAssignment(notice) {
 }
 
 function openExam(notice) {
+  markRead(notice)
   if (!notice || notice.exam_state !== 'ready') {
     openDetail(notice)
     return
@@ -186,15 +206,12 @@ function handleExamAction(notice) {
 }
 
 function handleRowClick(notice) {
-  if (isHomeworkNotice(notice)) {
-    if (notice.assignment_id) {
-      goAssignment(notice)
-    } else {
-      openDetail(notice)
-    }
-    return
-  }
+  // 所有通知点击后先进入详情面板查看完整内容；操作按钮再执行跳转/开始作答
   openDetail(notice)
+}
+
+function noticeRowClass({ row }) {
+  return row.is_read ? 'clickable-row' : 'clickable-row notice-row-unread'
 }
 
 function attachmentCount(notice) {
@@ -297,7 +314,7 @@ onMounted(() => {
         v-else
         :data="pagedNotices"
         empty-text="暂无通知"
-        row-class-name="clickable-row"
+        :row-class-name="noticeRowClass"
         class="content-fade"
         @row-click="handleRowClick"
       >
@@ -311,7 +328,7 @@ onMounted(() => {
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="通知标题" min-width="250" show-overflow-tooltip>
+        <el-table-column label="通知标题" min-width="250">
           <template #default="{ row }">
             <el-link type="primary" :underline="false" @click.stop="handleRowClick(row)">
               {{ row.title || '（无标题通知）' }}
@@ -550,6 +567,9 @@ onMounted(() => {
 }
 :deep(.clickable-row) {
   cursor: pointer;
+}
+:deep(.notice-row-unread > td.el-table__cell) {
+  background: rgba(129, 140, 248, 0.045);
 }
 .course-cell {
   color: var(--el-text-color-regular);
