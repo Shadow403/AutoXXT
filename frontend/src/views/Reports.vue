@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -7,6 +7,7 @@ import {
   getReport,
   downloadReportDocx,
   getReportPreviewHtml,
+  getSubmissionFilePreview,
   downloadSubmissionFile
 } from '@/api/report'
 import RefreshControls from '@/components/RefreshControls.vue'
@@ -27,6 +28,22 @@ const hasSource = ref(false)
 const filePreviewVisible = ref(false)
 const filePreviewFile = ref(null)
 const filePreviewIndex = ref(0)
+const reportFileIndex = ref(0)
+const submissionPreviewLoading = ref(false)
+const submissionPreviewError = ref('')
+const submissionPreviewUrl = ref('')
+const submissionPreviewKind = ref('') // pdf | image
+let submissionPreviewSeq = 0
+
+const DOCUMENT_PREVIEW_FORMATS = [
+  'pdf', 'docx', 'txt', 'md', 'markdown', 'csv', 'json', 'html', 'htm', 'xlsx', 'pptx'
+]
+const IMAGE_PREVIEW_FORMATS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']
+
+const currentPreviewFile = computed(() => {
+  const files = detail.value?.submission_files || []
+  return files[reportFileIndex.value] || null
+})
 
 // ---- 列表筛选 / 排序 / 分页（与作业列表一致）----
 const filterCourse = ref('')
@@ -135,6 +152,8 @@ async function loadReports(silent = false) {
 }
 
 async function openDetail(row) {
+  cleanupSubmissionPreview()
+  reportFileIndex.value = 0
   detailVisible.value = true
   detailLoading.value = true
   detail.value = null
@@ -144,7 +163,13 @@ async function openDetail(row) {
   hasSource.value = false
   try {
     detail.value = await getReport(row.report_id)
-    activeTab.value = detail.value?.answers?.length ? 'answers' : 'markdown'
+    if (detail.value?.submission_files?.length) {
+      // 文件型提交作业：右侧直接展示文件的预览与预览超链接
+      activeTab.value = 'file'
+      loadSubmissionPreview(0)
+    } else {
+      activeTab.value = detail.value?.answers?.length ? 'answers' : 'markdown'
+    }
     // 有 docx 时自动预加载预览（完成文件 + 源模板）
     if (detail.value?.docx_path) {
       hasSource.value = !!detail.value?.source_docx_path
@@ -228,6 +253,73 @@ function openFilePreview(file, index) {
   filePreviewIndex.value = index
   filePreviewVisible.value = true
 }
+
+function extOfSubmission(file) {
+  const name = String(file?.filename || file?.path || '')
+  const idx = name.lastIndexOf('.')
+  return idx >= 0 ? name.slice(idx + 1).toLowerCase() : ''
+}
+
+function formatOfSubmission(file) {
+  return (
+    String(file?.format || '').replace(/^\./, '').toLowerCase() ||
+    extOfSubmission(file)
+  )
+}
+
+function cleanupSubmissionPreview() {
+  submissionPreviewSeq += 1
+  if (submissionPreviewUrl.value) URL.revokeObjectURL(submissionPreviewUrl.value)
+  submissionPreviewUrl.value = ''
+  submissionPreviewKind.value = ''
+  submissionPreviewError.value = ''
+  submissionPreviewLoading.value = false
+}
+
+async function loadSubmissionPreview(index = 0) {
+  cleanupSubmissionPreview()
+  const seq = submissionPreviewSeq
+  const reportId = detail.value?.report_id
+  const file = detail.value?.submission_files?.[index]
+  if (!reportId || !file) return
+  const fmt = formatOfSubmission(file)
+  const isImage = IMAGE_PREVIEW_FORMATS.includes(fmt)
+  const isDocument = DOCUMENT_PREVIEW_FORMATS.includes(fmt)
+  if (!isImage && !isDocument) {
+    submissionPreviewError.value = '该文件格式暂不支持在线预览，请点击上方链接预览或下载原文件'
+    return
+  }
+  submissionPreviewLoading.value = true
+  try {
+    const blob = await getSubmissionFilePreview(reportId, index, 'blob')
+    if (seq !== submissionPreviewSeq || reportFileIndex.value !== index) return
+    if (isImage) {
+      const imageBlob = blob instanceof Blob ? blob : new Blob([blob])
+      submissionPreviewUrl.value = URL.createObjectURL(imageBlob)
+      submissionPreviewKind.value = 'image'
+    } else {
+      const pdfBlob = blob instanceof Blob
+        ? new Blob([blob], { type: 'application/pdf' })
+        : new Blob([blob], { type: 'application/pdf' })
+      submissionPreviewUrl.value = URL.createObjectURL(pdfBlob)
+      submissionPreviewKind.value = 'pdf'
+    }
+  } catch (e) {
+    if (seq === submissionPreviewSeq) {
+      submissionPreviewError.value = '文件预览加载失败，请点击上方「在线预览」或下载原文件查看'
+    }
+  } finally {
+    if (seq === submissionPreviewSeq) submissionPreviewLoading.value = false
+  }
+}
+
+function selectPreviewFile(index) {
+  if (reportFileIndex.value === index) return
+  reportFileIndex.value = index
+  loadSubmissionPreview(index)
+}
+
+onBeforeUnmount(cleanupSubmissionPreview)
 
 function formatSize(bytes) {
   const n = Number(bytes || 0)
@@ -476,6 +568,7 @@ onMounted(loadReports)
       width="1180px"
       align-center
       :close-on-click-modal="true"
+      @closed="cleanupSubmissionPreview"
     >
       <template #header>
         <div class="detail-dialog-head">
@@ -590,6 +683,99 @@ onMounted(loadReports)
 
           <main class="report-main">
             <el-tabs v-model="activeTab" class="report-tabs">
+              <el-tab-pane v-if="detail.submission_files?.length" name="file">
+                <template #label>
+                  <span>文件预览</span>
+                  <span class="report-tab-count">{{ detail.submission_files.length }}</span>
+                </template>
+                <div class="report-file-preview">
+                  <div v-if="detail.submission_files.length > 1" class="report-preview-files">
+                    <el-button
+                      v-for="(file, idx) in detail.submission_files"
+                      :key="file.path || file.filename || idx"
+                      size="small"
+                      :type="idx === reportFileIndex ? 'primary' : 'default'"
+                      plain
+                      @click="selectPreviewFile(idx)"
+                    >
+                      {{ String(file.format || '').toUpperCase() }} · {{ file.filename }}
+                    </el-button>
+                  </div>
+                  <div v-if="currentPreviewFile" class="report-preview-toolbar">
+                    <div class="report-preview-fileinfo">
+                      <el-tag size="small" type="success" effect="plain">
+                        {{ String(currentPreviewFile.format || '').toUpperCase() }}
+                      </el-tag>
+                      <span class="report-preview-filename" :title="currentPreviewFile.filename">
+                        {{ currentPreviewFile.filename }}
+                      </span>
+                      <span class="report-preview-size">{{ formatSize(currentPreviewFile.size) }}</span>
+                    </div>
+                    <div class="report-preview-links">
+                      <el-link
+                        type="primary"
+                        :underline="false"
+                        @click="openFilePreview(currentPreviewFile, reportFileIndex)"
+                      >
+                        在线预览 ↗
+                      </el-link>
+                      <el-link
+                        v-if="submissionPreviewUrl"
+                        type="primary"
+                        :underline="false"
+                        :href="submissionPreviewUrl"
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        新窗口打开预览 ↗
+                      </el-link>
+                      <el-link
+                        type="primary"
+                        :underline="false"
+                        @click="downloadSubmission(currentPreviewFile, reportFileIndex)"
+                      >
+                        下载原文件
+                      </el-link>
+                    </div>
+                  </div>
+                  <div v-loading="submissionPreviewLoading" class="report-preview-content">
+                    <el-empty
+                      v-if="submissionPreviewError"
+                      :description="submissionPreviewError"
+                      :image-size="80"
+                    >
+                      <el-button
+                        type="primary"
+                        plain
+                        @click="openFilePreview(currentPreviewFile, reportFileIndex)"
+                      >
+                        打开预览弹窗
+                      </el-button>
+                    </el-empty>
+                    <iframe
+                      v-else-if="submissionPreviewKind === 'pdf' && submissionPreviewUrl"
+                      :src="submissionPreviewUrl"
+                      class="report-preview-frame"
+                      title="提交文件在线预览"
+                    ></iframe>
+                    <div
+                      v-else-if="submissionPreviewKind === 'image' && submissionPreviewUrl"
+                      class="report-preview-image-wrap"
+                    >
+                      <img
+                        :src="submissionPreviewUrl"
+                        class="report-preview-image"
+                        alt="提交文件图片预览"
+                      />
+                    </div>
+                    <el-empty
+                      v-else-if="!submissionPreviewLoading"
+                      description="正在准备预览…"
+                      :image-size="60"
+                    />
+                  </div>
+                </div>
+              </el-tab-pane>
               <el-tab-pane name="answers">
                 <template #label>
                   <span>作答详情</span>
@@ -834,6 +1020,96 @@ onMounted(loadReports)
   line-height: 18px;
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color-lighter);
+}
+.report-file-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.report-preview-files {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.report-preview-files .el-button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.report-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+.report-preview-fileinfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.report-preview-filename {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.report-preview-size {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+.report-preview-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.report-preview-content {
+  position: relative;
+  height: clamp(360px, 54vh, 600px);
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.report-preview-content :deep(.el-empty) {
+  margin: auto;
+}
+.report-preview-frame {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  border: none;
+  background: #fff;
+}
+.report-preview-image-wrap {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  background: #fff;
+}
+.report-preview-image {
+  max-width: 100%;
+  height: auto;
+  display: block;
 }
 .report-answers {
   display: flex;
