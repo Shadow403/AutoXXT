@@ -81,7 +81,8 @@ const courseOptions = computed(() => {
 
 const kindOptions = [
   { value: 'file', label: '文件型作业' },
-  { value: 'online', label: '在线作业 / 考试' },
+  { value: 'online', label: '在线作业' },
+  { value: 'exam', label: '考试' },
   { value: 'other', label: '其他通知' }
 ]
 
@@ -93,8 +94,10 @@ const filteredNotices = computed(() => {
   const keyword = filterKeyword.value.trim().toLowerCase()
   const list = notices.value.filter((n) => {
     if (filterCourse.value && n.course_name !== filterCourse.value) return false
-    if (filterKind.value === 'online') {
-      if (n.kind !== 'online' && !isExamNotice(n)) return false
+    if (filterKind.value === 'exam') {
+      if (!isExamNotice(n)) return false
+    } else if (filterKind.value === 'online') {
+      if (isExamNotice(n) || n.kind !== 'online') return false
     } else if (filterKind.value && n.kind !== filterKind.value) {
       return false
     }
