@@ -190,7 +190,11 @@ function rowStatus(row) {
       submitted: { text: '已提交', type: 'success' },
       failed: { text: '失败', type: 'danger' }
     }
-    return map[t.status] || { text: t.status, type: 'info' }
+    const base = map[t.status] || { text: t.status, type: 'info' }
+    if (isExpiredAssignment(row) && !['submitted', 'approved', 'submitting'].includes(t.status)) {
+      return { ...base, text: `${base.text} · 已截止` }
+    }
+    return base
   }
   return {
     text: displayAssignmentStatus(row),
@@ -1228,22 +1232,11 @@ onUnmounted(() => {
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="110" align="right">
+        <el-table-column label="状态" width="150" align="right">
           <template #default="{ row }">
-            <div class="assignment-status-cell">
-              <el-tag :type="rowStatus(row).type" effect="light" size="small" class="status-tag">
-                {{ rowStatus(row).text }}
-              </el-tag>
-              <el-tag
-                v-if="isExpiredAssignment(row) && rowStatus(row).text !== '已截止'"
-                type="info"
-                effect="plain"
-                size="small"
-                class="status-tag expired-assignment-tag"
-              >
-                已截止
-              </el-tag>
-            </div>
+            <el-tag :type="rowStatus(row).type" effect="light" size="small" class="status-tag">
+              {{ rowStatus(row).text }}
+            </el-tag>
           </template>
         </el-table-column>
       </el-table>
@@ -1944,15 +1937,6 @@ onUnmounted(() => {
   height: 24px;
   line-height: 1;
   white-space: nowrap;
-}
-.assignment-status-cell {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-}
-.expired-assignment-tag {
-  opacity: 0.9;
 }
 .detail-dialog-head {
   min-width: 0;
