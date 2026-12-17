@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { reactive, ref, computed, nextTick, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   getStudentProfile,
@@ -84,56 +84,11 @@ function answerDetailExample() {
   }[normalizeAnswerDetail(answerDetail.value)] || ''
 }
 
-let detailScrollRaf = 0
-
-function scrollToBottomSmoothly(scroller, duration = 460) {
-  if (!scroller) return
-  const target = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-  const start = scroller.scrollTop
-  if (target - start < 2) return
-  const reduceMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduceMotion) {
-    scroller.scrollTop = target
-    return
-  }
-  if (detailScrollRaf) cancelAnimationFrame(detailScrollRaf)
-  const startTime = performance.now()
-  const step = (now) => {
-    const progress = Math.min(1, (now - startTime) / duration)
-    const eased =
-      progress < 0.5
-        ? 4 * progress * progress * progress
-        : 1 - Math.pow(-2 * progress + 2, 3) / 2
-    scroller.scrollTop = start + (target - start) * eased
-    if (progress < 1) {
-      detailScrollRaf = requestAnimationFrame(step)
-    } else {
-      detailScrollRaf = 0
-    }
-  }
-  detailScrollRaf = requestAnimationFrame(step)
-}
-
 async function selectAnswerDetail(value) {
   answerDetail.value = value
   await nextTick()
   if (detailExampleAnswerRef.value) detailExampleAnswerRef.value.scrollTop = 0
-  // 较详细 / 很详细会展开较长示例，等待布局更新后平滑滚到底部
-  if (value < 4) return
-  await new Promise((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(resolve))
-  })
-  const main = document.querySelector('.main')
-  if (main && main.scrollHeight > main.clientHeight) {
-    scrollToBottomSmoothly(main)
-    return
-  }
-  if (typeof window !== 'undefined') {
-    scrollToBottomSmoothly(document.scrollingElement || document.documentElement)
-  }
+  // 示例回答固定高度，超出内容在示例区域内滚动，不再推动整页或自动滚到底部
 }
 
 const displayName = computed(() => String(form.name || '').trim() || '未填写姓名')
@@ -220,11 +175,6 @@ async function onSync() {
 }
 
 onMounted(load)
-
-onBeforeUnmount(() => {
-  if (detailScrollRaf) cancelAnimationFrame(detailScrollRaf)
-  detailScrollRaf = 0
-})
 </script>
 
 <template>
@@ -1008,7 +958,7 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-secondary);
 }
 .detail-example-answer {
-  max-height: 136px;
+  height: 136px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-left: 10px;
