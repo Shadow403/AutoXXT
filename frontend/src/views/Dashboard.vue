@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   listAssignments,
@@ -23,6 +24,8 @@ import RefreshControls from '@/components/RefreshControls.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import FileTypeIcon from '@/components/FileTypeIcon.vue'
 
+const route = useRoute()
+const router = useRouter()
 
 const assignments = ref([])
 const loadingAssignments = ref(false)
@@ -1069,7 +1072,20 @@ watch(detailVisible, (v) => {
 })
 
 onMounted(async () => {
-    await refreshAll()
+  await refreshAll()
+  const targetId = String(route.query.assignment || '').trim()
+  if (!targetId) return
+  let target = assignments.value.find((a) => String(a.assignment_id) === targetId)
+  if (!target) {
+    await loadAssignments(true, true)
+    target = assignments.value.find((a) => String(a.assignment_id) === targetId)
+  }
+  if (target) {
+    await openDetail(target)
+  } else {
+    ElMessage.warning('未在作业列表中找到对应作业，请刷新作业列表后重试')
+  }
+  router.replace({ path: '/' })
 })
 onUnmounted(() => {
   stopTaskPolling()

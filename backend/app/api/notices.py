@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.assignments import _default_auto_submit, _task_to_info
 from app.api.deps import require_confirmed
-from app.core.storage import normalize_owner_uid, notices_store, tasks_store
+from app.core.storage import assignments_store, normalize_owner_uid, notices_store, tasks_store
 from app.models.schemas import Notice, RunNoticeRequest, TaskInfo
+from app.services.notice_processor import classify_exam_notice, enrich_notices
 from app.services.notice_worker import start_notice_task
 from app.services.remote_cache import get_or_fetch
 from app.services.session import build_client, session_manager
@@ -47,7 +48,24 @@ async def list_notices(
         return payload
 
     cached = await get_or_fetch("notices", token, _fetch_notices, force=refresh)
-    return [Notice(**n) for n in (cached or [])]
+    notice_list = [Notice(**n) for n in (cached or [])]
+    # 关联「作业列表」的最新状态；考试通知则判断是否可在电脑端开始作答
+    assignments: list[Any] = []
+    try:
+        from app.api.assignments import list_assignments
+
+        assignments = await list_assignments(None, refresh, token)
+    except Exception:  # noqa: BLE001
+        # 远端/作业列表暂时不可用时，退回本地已缓存作业，避免影响通知列表返回
+        try:
+            scoped_assignments = assignments_store.for_user(uid)
+            for key in scoped_assignments.keys():
+                row = scoped_assignments.load(key)
+                if isinstance(row, dict):
+                    assignments.append(row)
+        except Exception:  # noqa: BLE001
+            assignments = []
+    return enrich_notices(notice_list, assignments)
 
 
 @router.post("/{notice_id}/run", response_model=TaskInfo)
@@ -61,6 +79,13 @@ async def run_notice(
     if not cached:
         raise HTTPException(status_code=404, detail="通知不存在，请先刷新列表")
     notice = Notice(**cached)
+    if notice.is_exam or notice.type_name == "考试":
+        notice.is_exam = True
+        _state, message = classify_exam_notice(notice)
+        raise HTTPException(
+            status_code=400,
+            detail=message or "考试请前往学习通电脑端或手机端完成作答，收件中心不自动代考",
+        )
     auto_submit = req.auto_submit if req.auto_submit is not None else _default_auto_submit(uid)
     task_id = await start_notice_task(notice, token, auto_submit, uid=uid)
     data = tasks_store.for_user(uid).load(task_id) or {}

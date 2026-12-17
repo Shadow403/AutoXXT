@@ -101,6 +101,9 @@ def parse_notice_item(item: dict) -> Notice:
     cparams = _parse_cparams(item)
 
     kind = NoticeKind.OTHER
+    is_exam = False
+    exam_start_time = ""
+    exam_end_time = ""
     type_name = "通知"
     url = ""
     course_name = ""
@@ -115,11 +118,19 @@ def parse_notice_item(item: dict) -> Notice:
         att_web = att.get("att_web") or {}
         if att_web.get("examOrWork") in ("work", "exam"):
             kind = NoticeKind.ONLINE
-            type_name = "作业" if att_web.get("examOrWork") == "work" else "考试"
+            is_exam = att_web.get("examOrWork") == "exam"
+            type_name = "考试" if is_exam else "作业"
             url = _s(att_web.get("url"))
             title = _s(att_web.get("title")) or title
             course_name = _s(att_web.get("courseName"))
             work_id = _s(att_web.get("examOrWorkId"))
+            if is_exam:
+                exam_start_time = _normalize_exam_time(
+                    _s(att_web.get("startTime"), att_web.get("examStartTime"), att_web.get("start_time"), att_web.get("beginTime"))
+                )
+                exam_end_time = _normalize_exam_time(
+                    _s(att_web.get("endTime"), att_web.get("examEndTime"), att_web.get("end_time"), att_web.get("finishTime"))
+                )
             break
         # 活动 / 随堂练习
         att_subject = att.get("att_subject") or {}
@@ -162,6 +173,7 @@ def parse_notice_item(item: dict) -> Notice:
     return Notice(
         notice_id=_s(item.get("idCode"), item.get("uuid"), item.get("id")),
         kind=kind,
+        is_exam=is_exam,
         raw_type=raw_type,
         type_name=type_name,
         title=title,
@@ -174,7 +186,198 @@ def parse_notice_item(item: dict) -> Notice:
         work_id=work_id,
         publish_time=publish_time,
         attachments=file_attachments,
+        exam_start_time=exam_start_time,
+        exam_end_time=exam_end_time,
     )
+
+
+def _normalize_exam_time(value: Any) -> str:
+    """把考试时间字段统一为可读字符串（毫秒时间戳或原始时间文本）。"""
+    s = str(value or "").strip()
+    if not s:
+        return ""
+    if s.isdigit():
+        return _format_ms(s)
+    return s.replace("年", "-").replace("月", "-").replace("日", "").replace("/", "-")
+
+
+_EXAM_DT = r"\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}(?:\s*日)?(?:[ \t]+\d{1,2}[:：]\d{2})?"
+
+
+def _parse_datetime_value(value: Any):
+    """解析考试时间文本/时间戳，失败返回 None。"""
+    from datetime import datetime
+
+    if value is None or value == "":
+        return None
+    s = str(value).strip()
+    if s.isdigit():
+        try:
+            num = int(s)
+            if num > 10**12:
+                num /= 1000
+            return datetime.fromtimestamp(num)
+        except Exception:  # noqa: BLE001
+            return None
+    s = s.replace("年", "-").replace("月", "-").replace("日", " ").replace("/", "-")
+    s = re.sub(r"[:：]", ":", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+    m = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?", s)
+    if m:
+        try:
+            return datetime(
+                int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                int(m.group(4) or 0), int(m.group(5) or 0),
+            )
+        except ValueError:
+            return None
+    return None
+
+
+def _parse_exam_end(value: Any):
+    dt = _parse_datetime_value(value)
+    if dt is not None and not re.search(r"[:：]\s*\d{1,2}", str(value or "")):
+        dt = dt.replace(hour=23, minute=59, second=59)
+    return dt
+
+
+def _extract_exam_window_from_content(text: str):
+    """从考试通知正文/标题中提取开始、结束时间（找不到返回 None）。"""
+    start = end = None
+    base = str(text or "")
+    m = re.search(r"(?:考试|作答|答题)?开始时间\s*[:：]\s*(" + _EXAM_DT + r")", base)
+    if m:
+        start = _parse_datetime_value(m.group(1))
+    m = re.search(r"(?:考试|作答|答题)?结束时间\s*[:：]\s*(" + _EXAM_DT + r")", base)
+    if not m:
+        m = re.search(r"截止时间\s*[:：]\s*(" + _EXAM_DT + r")", base)
+    if m:
+        end = _parse_exam_end(m.group(1))
+    if not start:
+        m = re.search(
+            r"考试时间\s*[:：]\s*(" + _EXAM_DT + r")\s*(?:-|~|—|至|到)\s*(" + _EXAM_DT + r")",
+            base,
+        )
+        if m:
+            start = _parse_datetime_value(m.group(1))
+            end = _parse_exam_end(m.group(2))
+        else:
+            m = re.search(r"考试时间\s*[:：]\s*(" + _EXAM_DT + r")", base)
+            if m:
+                start = _parse_datetime_value(m.group(1))
+    return start, end
+
+
+_MOBILE_ONLY_RE = re.compile(
+    r"仅支持.{0,6}手机|仅限.{0,6}手机|只能.{0,4}手机|只能用.{0,4}手机|仅可使用.{0,4}手机"
+    r"|手机(?:端|APP)?作答|移动端作答|请使用.{0,8}手机|学习通\s*APP.{0,8}作答|客户端作答"
+)
+_EXAM_NOT_STARTED_RE = re.compile(
+    r"尚未开始|还未开始|未开始作答|(?:考试|作答|答题)?时间未到|未到(?:考试|作答|答题)?时间|还未到.{0,8}(?:时间|开始)|考试.{0,6}未开始"
+)
+_EXAM_ENDED_RE = re.compile(r"考试已结束|已结束考试|已截止|已过期|超出.{0,8}作答时间")
+
+
+def classify_exam_notice(notice: Notice, now=None) -> tuple[str, str]:
+    """判断考试是否可在电脑端开始作答，并返回 (状态, 提示文案)。
+
+    状态：
+    - ready：时间已到且电脑端链接可用，可开始作答
+    - not_started：作答时间未到 / 尚未开始
+    - mobile_only：只能使用手机端 / 移动端作答
+    - ended：考试已结束或已截止
+    - unavailable：缺少电脑端可打开链接或其他原因无法开始
+    """
+    from datetime import datetime
+
+    current = now or datetime.now()
+    text = f"{notice.title or ''}\n{notice.content or ''}"
+    url = str(notice.url or "").strip()
+    if _MOBILE_ONLY_RE.search(text) or "mobilelearn.chaoxing.com" in url.lower():
+        return "mobile_only", "该考试仅支持在手机端作答，请使用学习通手机端打开"
+
+    start = _parse_datetime_value(notice.exam_start_time) if notice.exam_start_time else None
+    end = _parse_exam_end(notice.exam_end_time) if notice.exam_end_time else None
+    c_start, c_end = _extract_exam_window_from_content(text)
+    start = start or c_start
+    end = end or c_end
+    start_text = start.strftime("%Y-%m-%d %H:%M") if start else ""
+    end_text = end.strftime("%Y-%m-%d %H:%M") if end else ""
+
+    if _EXAM_ENDED_RE.search(text) or (end is not None and current > end):
+        return "ended", "考试已结束" + (f"（结束时间：{end_text}）" if end_text else "")
+    if _EXAM_NOT_STARTED_RE.search(text) or (start is not None and current < start):
+        return (
+            "not_started",
+            "考试尚未开始"
+            + (f"，开始时间：{start_text}" if start_text else "")
+            + "，请到时间后再进入作答",
+        )
+    if not url or not re.match(r"^(https?://|mock://)", url, re.IGNORECASE):
+        return "unavailable", "该考试暂不支持在电脑端打开，请前往学习通查看或使用手机端作答"
+    return "ready", "考试已开始，可在电脑端打开作答" + (f"（结束时间：{end_text}）" if end_text else "")
+
+
+def _norm_text(value: Any) -> str:
+    return re.sub(r"[\s《》<>\[\]【】()（）]+", "", str(value or "")).lower()
+
+
+def _a_get(assignment: Any, key: str) -> str:
+    if isinstance(assignment, dict):
+        return str(assignment.get(key) or "")
+    return str(getattr(assignment, key, "") or "")
+
+
+def enrich_notice(notice: Notice, assignments: list[Any], now=None) -> Notice:
+    """为收件箱通知补充「对应作业列表状态」或「考试可作答性提示」。"""
+    if notice.is_exam or notice.type_name == "考试":
+        notice.is_exam = True
+        notice.exam_state, notice.exam_message = classify_exam_notice(notice, now)
+        return notice
+
+    is_homework = (
+        notice.type_name in ("作业", "文件作业")
+        or notice.kind in (NoticeKind.FILE, NoticeKind.ONLINE)
+    )
+    if not is_homework:
+        return notice
+
+    match = None
+    if notice.work_id:
+        match = next(
+            (a for a in assignments if str(_a_get(a, "assignment_id")) == str(notice.work_id)),
+            None,
+        )
+    if match is None:
+        nc = _norm_text(notice.course_name)
+        titles = {_norm_text(notice.title)}
+        content_title = _norm_text(_content_field(notice.content, "作业名称"))
+        if content_title:
+            titles.add(content_title)
+        titles.discard("")
+        if titles:
+            candidates = [
+                a
+                for a in assignments
+                if _norm_text(_a_get(a, "title")) in titles
+                and (not nc or _norm_text(_a_get(a, "course_name")) == nc)
+            ]
+            if len(candidates) == 1:
+                match = candidates[0]
+    if match is not None:
+        notice.assignment_id = _a_get(match, "assignment_id")
+        notice.assignment_status = _a_get(match, "status")
+        notice.assignment_deadline = _a_get(match, "deadline")
+    return notice
+
+
+def enrich_notices(notices: list[Notice], assignments: list[Any], now=None) -> list[Notice]:
+    return [enrich_notice(n, assignments, now) for n in notices]
 
 
 # ---- 附件下载与文本抽取 ----

@@ -355,6 +355,7 @@ class NoticeAttachment(BaseModel):
 class Notice(BaseModel):
     notice_id: str
     kind: NoticeKind = NoticeKind.OTHER
+    is_exam: bool = False          # 学习通考试类在线答题（区别于普通在线作业）
     raw_type: str = ""            # 学习通原始 type 字段
     type_name: str = ""           # 类型中文名（作业/考试/通知…）
     title: str = ""
@@ -367,6 +368,14 @@ class Notice(BaseModel):
     work_id: str = ""             # 关联的作业/考试 ID
     publish_time: str = ""        # 作业创建/发布时间（startTime 或 insertTime）
     attachments: list[NoticeAttachment] = Field(default_factory=list)
+    # ---- 收件中心辅助字段（服务端动态计算，不改变学习通原始数据）----
+    assignment_id: str = ""       # 匹配到的「作业列表」作业 ID
+    assignment_status: str = ""   # 作业列表中的对应状态（已完成/待批阅/未提交…）
+    assignment_deadline: str = "" # 作业截止时间
+    exam_start_time: str = ""     # 考试开始时间（原始字段，可为空）
+    exam_end_time: str = ""       # 考试结束时间（原始字段，可为空）
+    exam_state: str = ""          # ready / not_started / mobile_only / unavailable / ended
+    exam_message: str = ""        # 考试可作答性或限制提示
 
 
 class RunNoticeRequest(BaseModel):

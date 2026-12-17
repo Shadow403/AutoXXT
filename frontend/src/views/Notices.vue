@@ -2,24 +2,66 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { listNotices, runNotice } from '@/api/notice'
-import { getSettings } from '@/api/setting'
+import { listNotices } from '@/api/notice'
 import RefreshControls from '@/components/RefreshControls.vue'
 
 const router = useRouter()
 const notices = ref([])
 const loading = ref(false)
 const loadedOnce = ref(false)
-const autoSubmit = ref(false)
-const running = ref('')
-const batchRunning = ref(false)
 const detailVisible = ref(false)
 const selectedNotice = ref(null)
 
 const kindMap = {
   file: { text: '文件型作业', type: 'warning' },
-  online: { text: '在线答题', type: 'primary' },
+  online: { text: '在线作业', type: 'primary' },
   other: { text: '其他通知', type: 'info' }
+}
+
+const examStateMap = {
+  ready: { text: '可作答', type: 'success' },
+  not_started: { text: '尚未开始', type: 'warning' },
+  mobile_only: { text: '仅手机端', type: 'danger' },
+  unavailable: { text: '电脑端不可打开', type: 'warning' },
+  ended: { text: '已结束', type: 'info' }
+}
+
+function isExamNotice(notice) {
+  return Boolean(notice && (notice.is_exam || notice.type_name === '考试'))
+}
+
+function isHomeworkNotice(notice) {
+  if (!notice || isExamNotice(notice)) return false
+  return (
+    notice.kind === 'file' ||
+    notice.kind === 'online' ||
+    notice.type_name === '作业' ||
+    notice.type_name === '文件作业'
+  )
+}
+
+function kindText(notice) {
+  if (isExamNotice(notice)) return '考试'
+  return kindMap[notice.kind]?.text || notice.type_name || notice.kind
+}
+
+function kindTagType(notice) {
+  if (isExamNotice(notice)) return 'danger'
+  return kindMap[notice.kind]?.type || 'info'
+}
+
+function examStateInfo(notice) {
+  return examStateMap[notice?.exam_state] || { text: '待确认', type: 'info' }
+}
+
+function assignmentStatusType(status) {
+  const s = String(status || '')
+  if (!s) return 'info'
+  if (s.includes('完成') || s.includes('已提交') || s.includes('通过')) return 'success'
+  if (s.includes('批阅') || s.includes('审核') || s.includes('批改')) return 'warning'
+  if (s.includes('重做') || s.includes('未通过') || s.includes('不及格')) return 'danger'
+  if (s.includes('未提交') || s.includes('待提交')) return 'primary'
+  return 'info'
 }
 
 // ---- 列表筛选 / 排序 / 分页（与作业列表一致）----
@@ -38,13 +80,9 @@ const courseOptions = computed(() => {
 
 const kindOptions = [
   { value: 'file', label: '文件型作业' },
-  { value: 'online', label: '在线答题' },
+  { value: 'online', label: '在线作业 / 考试' },
   { value: 'other', label: '其他通知' }
 ]
-
-const actionableCount = computed(
-  () => notices.value.filter((n) => n.kind !== 'other').length
-)
 
 function noticeTime(notice) {
   return String(notice?.complete_time || notice?.publish_time || '')
@@ -54,7 +92,11 @@ const filteredNotices = computed(() => {
   const keyword = filterKeyword.value.trim().toLowerCase()
   const list = notices.value.filter((n) => {
     if (filterCourse.value && n.course_name !== filterCourse.value) return false
-    if (filterKind.value && n.kind !== filterKind.value) return false
+    if (filterKind.value === 'online') {
+      if (n.kind !== 'online' && !isExamNotice(n)) return false
+    } else if (filterKind.value && n.kind !== filterKind.value) {
+      return false
+    }
     if (keyword) {
       const haystack = `${n.title || ''} ${n.content || ''} ${n.course_name || ''} ${n.creator || ''}`.toLowerCase()
       if (!haystack.includes(keyword)) return false
@@ -109,66 +151,50 @@ async function load(silent = false, manual = false) {
   }
 }
 
-async function loadSettings() {
-  try {
-    const s = await getSettings({ silentError: true })
-    autoSubmit.value = s.auto_submit
-  } catch (e) {
-    /* 设置读取失败保留默认值，请求层已统一提示 */
-  }
-}
-
 function openDetail(notice) {
   selectedNotice.value = notice
   detailVisible.value = true
 }
 
-async function onRun(notice) {
-  if (!notice || notice.kind === 'other') {
-    ElMessage.info('该通知非作业，无需自动化处理')
+function goAssignment(notice) {
+  if (!notice?.assignment_id) {
+    ElMessage.warning('未在作业列表中找到对应作业，请先到作业列表刷新后重试')
     return
   }
-  running.value = notice.notice_id
-  try {
-    await runNotice(notice.notice_id, autoSubmit.value ? true : false)
-    ElMessage.success(`已发起自动化处理：${notice.title}`)
-    detailVisible.value = false
-    router.push('/')
-  } catch (e) {
-    /* 错误已统一处理 */
-  } finally {
-    running.value = ''
+  detailVisible.value = false
+  router.push({ path: '/', query: { assignment: notice.assignment_id } })
+}
+
+function openExam(notice) {
+  if (!notice || notice.exam_state !== 'ready') {
+    openDetail(notice)
+    return
+  }
+  if (!notice.url) {
+    ElMessage.warning(notice.exam_message || '该考试暂不支持在电脑端打开，请前往学习通查看')
+    return
+  }
+  window.open(notice.url, '_blank', 'noopener,noreferrer')
+}
+
+function handleExamAction(notice) {
+  if (notice.exam_state === 'ready') {
+    openExam(notice)
+  } else {
+    openDetail(notice)
   }
 }
 
-async function onRunAll() {
-  const targets = notices.value.filter((n) => n.kind !== 'other')
-  if (!targets.length) {
-    ElMessage.info('暂无可处理的作业通知')
+function handleRowClick(notice) {
+  if (isHomeworkNotice(notice)) {
+    if (notice.assignment_id) {
+      goAssignment(notice)
+    } else {
+      openDetail(notice)
+    }
     return
   }
-  batchRunning.value = true
-  let started = 0
-  try {
-    for (const notice of targets) {
-      running.value = notice.notice_id
-      try {
-        await runNotice(notice.notice_id, autoSubmit.value ? true : false)
-        started += 1
-      } catch (e) {
-        /* 单条失败不阻断其余通知 */
-      }
-    }
-  } finally {
-    running.value = ''
-    batchRunning.value = false
-  }
-  if (started) {
-    ElMessage.success(`已发起 ${started} 条作业通知的处理任务`)
-    router.push('/')
-  } else {
-    ElMessage.info('暂无可发起的通知处理任务')
-  }
+  openDetail(notice)
 }
 
 function attachmentCount(notice) {
@@ -186,7 +212,6 @@ function timeText(notice) {
 
 onMounted(() => {
   load()
-  loadSettings()
 })
 </script>
 
@@ -197,23 +222,11 @@ onMounted(() => {
         <div class="page-eyebrow">Inbox</div>
         <h2 class="page-hero-title">收件中心</h2>
         <div class="page-hero-sub">
-          自动识别「文件型作业 / 在线答题」并一键发起 AI 处理，非作业通知自动忽略；点击任意通知可查看完整内容与附件。
+          作业通知可直接跳转到作业列表查看对应作业与状态；考试通知可在电脑端打开时开始作答，时间未到或仅支持手机端作答时会显示提示。
         </div>
       </div>
       <div class="page-actions">
-        <div class="switch-pill">
-          <span class="switch-pill-label">提交策略</span>
-          <el-switch v-model="autoSubmit" active-text="自动提交" inactive-text="人工审核" />
-        </div>
         <RefreshControls :on-refresh="load" />
-        <el-button
-          type="primary"
-          :loading="batchRunning"
-          :disabled="!actionableCount || batchRunning"
-          @click="onRunAll"
-        >
-          一键处理全部
-        </el-button>
       </div>
     </div>
 
@@ -264,7 +277,7 @@ onMounted(() => {
       <div class="list-table-head">
         <div>
           <div class="surface-title">全部通知</div>
-          <div class="surface-sub">点击任意一行查看通知详情；作业类通知可直接发起 AI 处理</div>
+          <div class="surface-sub">作业通知点击后跳转到作业列表对应作业；考试通知按当前是否可作答显示操作或提示</div>
         </div>
         <span class="list-count">
           {{ loading && !loadedOnce ? '加载中…' : `共 ${filteredNotices.length} 条` }}
@@ -273,9 +286,9 @@ onMounted(() => {
       <div v-if="loading && !loadedOnce" class="table-skeleton">
         <div v-for="n in 8" :key="n" class="skeleton-row">
           <span class="skeleton-block" style="width: 82px"></span>
-          <span class="skeleton-block" style="width: 24%; margin-left: 20px"></span>
+          <span class="skeleton-block" style="width: 22%; margin-left: 20px"></span>
           <span class="skeleton-block" style="width: 11%; margin-left: auto"></span>
-          <span class="skeleton-block" style="width: 8%"></span>
+          <span class="skeleton-block" style="width: 12%"></span>
           <span class="skeleton-block" style="width: 11%"></span>
           <span class="skeleton-block" style="width: 8%"></span>
         </div>
@@ -286,37 +299,64 @@ onMounted(() => {
         empty-text="暂无通知"
         row-class-name="clickable-row"
         class="content-fade"
-        @row-click="openDetail"
+        @row-click="handleRowClick"
       >
-        <el-table-column label="类型" width="135">
+        <el-table-column label="类型" width="125">
           <template #default="{ row }">
             <span class="notice-kind">
               <span v-if="!row.is_read" class="notice-unread-dot" title="未读"></span>
-              <el-tag :type="kindMap[row.kind]?.type || 'info'" size="small" effect="plain">
-                {{ kindMap[row.kind]?.text || row.kind }}
+              <el-tag :type="kindTagType(row)" size="small" effect="plain">
+                {{ kindText(row) }}
               </el-tag>
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="通知标题" min-width="280" show-overflow-tooltip>
+        <el-table-column label="通知标题" min-width="250" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-link type="primary" :underline="false" @click.stop="openDetail(row)">
+            <el-link type="primary" :underline="false" @click.stop="handleRowClick(row)">
               {{ row.title || '（无标题通知）' }}
             </el-link>
             <div v-if="row.content" class="notice-content-preview">{{ row.content }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="课程" width="170" show-overflow-tooltip>
+        <el-table-column label="课程" width="160" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="course-cell">{{ row.course_name || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="creator" label="发送人" width="110" show-overflow-tooltip>
+        <el-table-column label="状态 / 提示" min-width="210">
+          <template #default="{ row }">
+            <template v-if="isExamNotice(row)">
+              <el-tag :type="examStateInfo(row).type" size="small" effect="plain">
+                {{ examStateInfo(row).text }}
+              </el-tag>
+              <div v-if="row.exam_message" class="notice-state-hint" :title="row.exam_message">
+                {{ row.exam_message }}
+              </div>
+            </template>
+            <template v-else-if="isHomeworkNotice(row)">
+              <el-tag
+                v-if="row.assignment_status"
+                :type="assignmentStatusType(row.assignment_status)"
+                size="small"
+                effect="plain"
+              >
+                {{ row.assignment_status }}
+              </el-tag>
+              <span v-else class="text-muted">未同步</span>
+              <div v-if="row.assignment_deadline" class="notice-state-hint">
+                截止：{{ row.assignment_deadline }}
+              </div>
+            </template>
+            <span v-else class="text-muted">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="creator" label="发送人" width="100" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="text-muted">{{ row.creator || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="附件 / 链接" width="135">
+        <el-table-column label="附件 / 链接" width="125">
           <template #default="{ row }">
             <span v-if="attachmentCount(row)" class="notice-meta">
               <el-icon><Paperclip /></el-icon>
@@ -324,29 +364,40 @@ onMounted(() => {
             </span>
             <span v-else-if="row.url" class="notice-meta">
               <el-icon><Link /></el-icon>
-              答题链接
+              链接
             </span>
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="时间" width="165" show-overflow-tooltip>
+        <el-table-column label="时间" width="160" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="table-time">{{ timeText(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="130" fixed="right" align="right">
+        <el-table-column label="操作" width="125" fixed="right" align="right">
           <template #default="{ row }">
             <el-button
-              v-if="row.kind !== 'other'"
+              v-if="isExamNotice(row)"
+              :type="row.exam_state === 'ready' ? 'primary' : 'warning'"
+              link
+              size="small"
+              @click.stop="handleExamAction(row)"
+            >
+              {{ row.exam_state === 'ready' ? '开始作答' : '查看提示' }}
+            </el-button>
+            <el-button
+              v-else-if="isHomeworkNotice(row)"
               type="primary"
               link
               size="small"
-              :loading="running === row.notice_id"
-              @click.stop="onRun(row)"
+              :disabled="!row.assignment_id"
+              @click.stop="goAssignment(row)"
             >
-              自动完成
+              {{ row.assignment_id ? '查看作业' : '未匹配' }}
             </el-button>
-            <span v-else class="text-muted">无需处理</span>
+            <el-button v-else type="primary" link size="small" @click.stop="openDetail(row)">
+              查看
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -373,8 +424,8 @@ onMounted(() => {
       <template #header>
         <div v-if="selectedNotice" class="notice-detail-head">
           <div class="notice-detail-top">
-            <el-tag :type="kindMap[selectedNotice.kind]?.type || 'info'" size="small" effect="plain">
-              {{ kindMap[selectedNotice.kind]?.text || selectedNotice.kind }}
+            <el-tag :type="kindTagType(selectedNotice)" size="small" effect="plain">
+              {{ kindText(selectedNotice) }}
             </el-tag>
             <span class="notice-detail-title">{{ selectedNotice.title || '（无标题通知）' }}</span>
           </div>
@@ -388,6 +439,30 @@ onMounted(() => {
         </div>
       </template>
       <div v-if="selectedNotice" class="notice-detail-body">
+        <div
+          v-if="isExamNotice(selectedNotice)"
+          class="notice-exam-alert"
+          :class="`is-${selectedNotice.exam_state || 'unavailable'}`"
+        >
+          <div class="notice-exam-alert-title">
+            {{ selectedNotice.exam_state === 'ready' ? '考试已开始，可在电脑端作答' : '考试作答提示' }}
+          </div>
+          <div class="notice-exam-alert-text">
+            {{ selectedNotice.exam_message || '请前往学习通查看考试详情' }}
+          </div>
+        </div>
+        <div v-if="isHomeworkNotice(selectedNotice)" class="notice-homework-alert">
+          <div class="notice-homework-title">
+            <template v-if="selectedNotice.assignment_status">对应作业状态：{{ selectedNotice.assignment_status }}</template>
+            <template v-else>暂未在作业列表中找到对应的作业</template>
+          </div>
+          <div v-if="selectedNotice.assignment_status" class="notice-homework-text">
+            该通知对应「作业列表」中的作业，点击下方「查看作业」可直接打开对应作业。
+          </div>
+          <div v-else class="notice-homework-text">
+            请先到作业列表刷新同步后再查看该作业。
+          </div>
+        </div>
         <div v-if="selectedNotice.content" class="notice-detail-content">{{ selectedNotice.content }}</div>
         <div v-else class="notice-detail-empty">该通知没有正文内容</div>
         <div v-if="selectedNotice.attachments?.length" class="notice-detail-section">
@@ -400,7 +475,7 @@ onMounted(() => {
             </el-button>
           </div>
         </div>
-        <div v-if="selectedNotice.url" class="notice-detail-section">
+        <div v-if="selectedNotice.url && !isHomeworkNotice(selectedNotice)" class="notice-detail-section">
           <el-button type="primary" link @click="openNoticeUrl(selectedNotice.url)">
             <el-icon><Link /></el-icon>
             打开学习通原页面
@@ -410,12 +485,18 @@ onMounted(() => {
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
         <el-button
-          v-if="selectedNotice && selectedNotice.kind !== 'other'"
+          v-if="selectedNotice && isExamNotice(selectedNotice) && selectedNotice.exam_state === 'ready'"
           type="primary"
-          :loading="running === selectedNotice.notice_id"
-          @click="onRun(selectedNotice)"
+          @click="openExam(selectedNotice)"
         >
-          自动完成
+          开始作答
+        </el-button>
+        <el-button
+          v-if="selectedNotice && isHomeworkNotice(selectedNotice) && selectedNotice.assignment_id"
+          type="primary"
+          @click="goAssignment(selectedNotice)"
+        >
+          查看作业
         </el-button>
       </template>
     </el-dialog>
@@ -423,24 +504,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.switch-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 11px;
-  background: var(--el-fill-color-lighter);
-}
-.switch-pill-label {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-.switch-pill :deep(.el-switch__label) {
-  font-size: 12.5px;
-  font-weight: 500;
-}
 .filter-panel {
   padding: 18px 20px 6px;
 }
@@ -521,6 +584,15 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.notice-state-hint {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .notice-detail-head {
   min-width: 0;
   padding-right: 28px;
@@ -597,6 +669,39 @@ onMounted(() => {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.notice-exam-alert,
+.notice-homework-alert {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+.notice-exam-alert.is-ready {
+  border-color: rgba(52, 211, 153, .35);
+  background: rgba(52, 211, 153, .08);
+}
+.notice-exam-alert.is-not_started,
+.notice-exam-alert.is-unavailable {
+  border-color: rgba(251, 191, 36, .35);
+  background: rgba(251, 191, 36, .08);
+}
+.notice-exam-alert.is-mobile_only {
+  border-color: rgba(248, 113, 113, .35);
+  background: rgba(248, 113, 113, .08);
+}
+.notice-exam-alert-title,
+.notice-homework-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.notice-exam-alert-text,
+.notice-homework-text {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--el-text-color-secondary);
 }
 @media (max-width: 1200px) {
   .filter-grid {
