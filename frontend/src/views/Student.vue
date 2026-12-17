@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, computed, nextTick, onMounted } from 'vue'
+import { reactive, ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   getStudentProfile,
@@ -83,21 +83,54 @@ function answerDetailExample() {
   }[normalizeAnswerDetail(answerDetail.value)] || ''
 }
 
+let detailScrollRaf = 0
+
+function scrollToBottomSmoothly(scroller, duration = 460) {
+  if (!scroller) return
+  const target = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+  const start = scroller.scrollTop
+  if (target - start < 2) return
+  const reduceMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduceMotion) {
+    scroller.scrollTop = target
+    return
+  }
+  if (detailScrollRaf) cancelAnimationFrame(detailScrollRaf)
+  const startTime = performance.now()
+  const step = (now) => {
+    const progress = Math.min(1, (now - startTime) / duration)
+    const eased =
+      progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2
+    scroller.scrollTop = start + (target - start) * eased
+    if (progress < 1) {
+      detailScrollRaf = requestAnimationFrame(step)
+    } else {
+      detailScrollRaf = 0
+    }
+  }
+  detailScrollRaf = requestAnimationFrame(step)
+}
+
 async function selectAnswerDetail(value) {
   answerDetail.value = value
-  // 较详细 / 很详细会展开较长示例，等待布局更新后把主滚动区滚到底部
+  // 较详细 / 很详细会展开较长示例，等待布局更新后平滑滚到底部
   if (value < 4) return
   await nextTick()
   await new Promise((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   })
-  const scroller = document.querySelector('.main')
-  if (scroller && scroller.scrollHeight > scroller.clientHeight) {
-    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
+  const main = document.querySelector('.main')
+  if (main && main.scrollHeight > main.clientHeight) {
+    scrollToBottomSmoothly(main)
     return
   }
   if (typeof window !== 'undefined') {
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
+    scrollToBottomSmoothly(document.scrollingElement || document.documentElement)
   }
 }
 
@@ -185,6 +218,11 @@ async function onSync() {
 }
 
 onMounted(load)
+
+onBeforeUnmount(() => {
+  if (detailScrollRaf) cancelAnimationFrame(detailScrollRaf)
+  detailScrollRaf = 0
+})
 </script>
 
 <template>
@@ -823,7 +861,7 @@ onMounted(load)
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.35fr);
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
 }
 .lower-grid > .surface-card {
   display: flex;
@@ -831,10 +869,16 @@ onMounted(load)
   min-width: 0;
 }
 .lower-grid > .surface-card > .surface-body {
-  flex: 1;
+  min-width: 0;
+}
+.prompt-card {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+}
+.prompt-card .surface-body {
   display: flex;
   flex-direction: column;
-  min-width: 0;
 }
 .answer-detail-card .section-head,
 .prompt-card .section-head {
@@ -1036,6 +1080,10 @@ onMounted(load)
 @media (max-width: 1080px) {
   .lower-grid {
     grid-template-columns: 1fr;
+  }
+  .prompt-card {
+    position: static;
+    top: auto;
   }
 }
 @media (max-width: 860px) {
