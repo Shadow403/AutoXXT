@@ -36,6 +36,7 @@ const generating = ref(false)
 const syncing = ref(false)
 const updatedAt = ref('')
 const answerDetail = ref(2)
+const detailExampleAnswerRef = ref(null)
 
 const answerDetailMarks = {
   1: '很精简',
@@ -118,9 +119,10 @@ function scrollToBottomSmoothly(scroller, duration = 460) {
 
 async function selectAnswerDetail(value) {
   answerDetail.value = value
+  await nextTick()
+  if (detailExampleAnswerRef.value) detailExampleAnswerRef.value.scrollTop = 0
   // 较详细 / 很详细会展开较长示例，等待布局更新后平滑滚到底部
   if (value < 4) return
-  await nextTick()
   await new Promise((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   })
@@ -512,7 +514,7 @@ onBeforeUnmount(() => {
                 题目：请谈谈你大学期间印象最深的一次课程学习经历。
               </span>
             </div>
-            <div class="detail-example-answer">
+            <div ref="detailExampleAnswerRef" class="detail-example-answer">
               <span class="detail-example-prefix">答：</span>{{ answerDetailExample() }}
             </div>
           </div>
@@ -1006,13 +1008,32 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-secondary);
 }
 .detail-example-answer {
+  max-height: 136px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding-left: 10px;
+  padding-right: 7px;
   border-left: 2px solid var(--el-color-primary-light-5);
   font-size: 12.5px;
   line-height: 1.82;
   color: var(--el-text-color-regular);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border-color-dark, var(--el-border-color)) transparent;
+}
+.detail-example-answer::-webkit-scrollbar {
+  width: 6px;
+}
+.detail-example-answer::-webkit-scrollbar-track {
+  background: transparent;
+}
+.detail-example-answer::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--el-border-color-dark, var(--el-border-color));
+}
+.detail-example-answer::-webkit-scrollbar-thumb:hover {
+  background: var(--el-color-primary-light-5);
 }
 .detail-example-prefix {
   color: var(--brand-primary);
