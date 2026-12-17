@@ -325,35 +325,48 @@ onMounted(() => {
         class="content-fade"
         @row-click="handleRowClick"
       >
-        <el-table-column label="类型" width="125">
+        <el-table-column label="类型" width="118">
           <template #default="{ row }">
-            <span class="notice-kind">
-              <el-tag :type="kindTagType(row)" size="small" effect="plain">
-                {{ kindText(row) }}
-              </el-tag>
-            </span>
+            <el-tag :type="kindTagType(row)" size="small" effect="plain">
+              {{ kindText(row) }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="通知标题" min-width="250">
+        <el-table-column label="通知标题" min-width="320">
           <template #default="{ row }">
-            <el-link
-              type="primary"
-              :underline="false"
-              :class="{ 'notice-title-unread': !row.is_read }"
-              @click.stop="handleRowClick(row)"
+            <div class="notice-title-row">
+              <el-link
+                type="primary"
+                :underline="false"
+                :class="{ 'notice-title-unread': !row.is_read }"
+                @click.stop="handleRowClick(row)"
+              >
+                {{ row.title || '（无标题通知）' }}
+              </el-link>
+              <span v-if="!row.is_read" class="notice-unread-badge">未读</span>
+            </div>
+            <div
+              v-if="row.creator || attachmentCount(row) || row.url"
+              class="notice-subline"
             >
-              {{ row.title || '（无标题通知）' }}
-            </el-link>
-            <span v-if="!row.is_read" class="notice-unread-badge">未读</span>
-            <div v-if="row.content" class="notice-content-preview">{{ row.content }}</div>
+              <span v-if="row.creator">{{ row.creator }}</span>
+              <span v-if="attachmentCount(row)" class="notice-subline-item">
+                <el-icon><Paperclip /></el-icon>
+                {{ attachmentCount(row) }} 个附件
+              </span>
+              <span v-else-if="row.url" class="notice-subline-item">
+                <el-icon><Link /></el-icon>
+                含链接
+              </span>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column label="课程" width="160" show-overflow-tooltip>
+        <el-table-column label="课程" width="190" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="course-cell">{{ row.course_name || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态 / 提示" min-width="210">
+        <el-table-column label="状态 / 提示" width="185">
           <template #default="{ row }">
             <template v-if="isExamNotice(row)">
               <el-tag :type="examStateInfo(row).type" size="small" effect="plain">
@@ -380,30 +393,12 @@ onMounted(() => {
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column prop="creator" label="发送人" width="100" show-overflow-tooltip>
-          <template #default="{ row }">
-            <span class="text-muted">{{ row.creator || '—' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="附件 / 链接" width="125">
-          <template #default="{ row }">
-            <span v-if="attachmentCount(row)" class="notice-meta">
-              <el-icon><Paperclip /></el-icon>
-              {{ attachmentCount(row) }} 个附件
-            </span>
-            <span v-else-if="row.url" class="notice-meta">
-              <el-icon><Link /></el-icon>
-              链接
-            </span>
-            <span v-else class="text-muted">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="时间" width="160" show-overflow-tooltip>
+        <el-table-column label="时间" width="175" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="table-time">{{ timeText(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="125" fixed="right" align="right">
+        <el-table-column label="操作" width="105" fixed="right" align="right">
           <template #default="{ row }">
             <el-button
               v-if="isExamNotice(row)"
@@ -589,24 +584,45 @@ onMounted(() => {
 .table-time {
   color: var(--el-text-color-secondary);
 }
-.notice-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  color: var(--el-text-color-secondary);
-}
-.notice-kind {
-  display: inline-flex;
+.notice-title-row {
+  display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.notice-title-row :deep(.el-link) {
+  min-width: 0;
+  max-width: 100%;
+}
+.notice-title-row :deep(.el-link__inner) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notice-subline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
+}
+.notice-subline-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 .notice-title-unread {
   font-weight: 600;
 }
 .notice-unread-badge {
-  display: inline-block;
-  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 10.5px;
@@ -614,15 +630,6 @@ onMounted(() => {
   line-height: 1.5;
   color: var(--brand-primary);
   background: rgba(129, 140, 248, 0.14);
-  vertical-align: 1px;
-}
-.notice-content-preview {
-  margin-top: 3px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .notice-state-hint {
   margin-top: 4px;
