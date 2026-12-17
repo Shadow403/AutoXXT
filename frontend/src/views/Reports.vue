@@ -881,7 +881,7 @@ onMounted(loadFromQuery)
               </el-tab-pane>
               <el-tab-pane
                 v-if="detail.docx_path"
-                label="模板对比"
+                label="文件对比"
                 name="preview"
               >
                 <div v-loading="previewLoading" class="preview-box">
