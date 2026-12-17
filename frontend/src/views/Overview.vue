@@ -219,6 +219,10 @@ onMounted(load)
         <div>
           <div class="surface-title">AI Token 消耗</div>
           <div class="surface-sub">按 AI 接口返回的 usage 统计；覆盖 AI 做题、模板生成与提交文件生成等全部调用</div>
+          <div class="token-note token-note-head">
+            <span v-if="usageSummary?.tracking_since">统计起始：{{ usageSummary.tracking_since }} · </span>
+            优先采用模型返回的实际 usage；接口未返回 usage 时按字符估算并计入“估算调用”。历史版本已产生的消耗无法追溯；后续线上计费可按模型单价换算本页总额。
+          </div>
         </div>
         <div class="token-total">
           <span class="token-total-label">累计消耗</span>
@@ -265,10 +269,6 @@ onMounted(load)
           暂无 Token 消耗记录。发起 AI 做题任务后，会按当前学习通账号自动累计。
         </div>
 
-        <div class="token-note">
-          <span v-if="usageSummary?.tracking_since">统计起始：{{ usageSummary.tracking_since }} · </span>
-          优先采用模型返回的实际 usage；接口未返回 usage 时按字符估算并计入“估算调用”。历史版本已产生的消耗无法追溯；后续线上计费可按模型单价换算本页总额。
-        </div>
       </div>
     </section>
 
@@ -563,6 +563,10 @@ onMounted(load)
     font-size: 11.5px;
     line-height: 1.65;
     color: var(--el-text-color-secondary);
+  }
+  .token-note-head {
+    margin-top: 6px;
+    max-width: 900px;
   }
 .sk-stat-icon {
   width: 50px;
