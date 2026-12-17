@@ -1373,10 +1373,10 @@ async def run_assignment_task(
             env_notes = _environment_notes(fill_material)
             if env_notes:
                 fill_material += "\n\n" + env_notes
-                with usage_scope(
-                    uid, "docx", task_id=task_id, assignment_id=assignment.assignment_id
-                ):
-                    result = await provider.fill_docx(context, fill_material)
+            with usage_scope(
+                uid, "docx", task_id=task_id, assignment_id=assignment.assignment_id
+            ):
+                result = await provider.fill_docx(context, fill_material)
             if (
                 result.get("kind") == "experiment"
                 and expected_tasks
