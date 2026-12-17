@@ -1,0 +1,118 @@
+"""学习通 doWork 提交页解析与表单构造测试。"""
+from __future__ import annotations
+
+import base64
+import json
+from urllib.parse import unquote
+
+from app.services.chaoxing_work import (
+    build_attachment_iframe_html,
+    build_form_data,
+    build_submit_url,
+    parse_work_page,
+    text_to_editor_html,
+)
+
+_HTML = """
+<html><body>
+<form action="/mooc-ans/work/addStudentWorkNewWeb?_classId=100000001&courseid=100000002&token=abc&totalQuestionNum=xyz"
+      method="post" id="submitForm" name="submitForm">
+  <input type="hidden" id="courseId" name="courseId" value="100000002" />
+  <input type="hidden" id="classId" name="classId" value="100000001" />
+  <input type="hidden" id="cpi" name="cpi" value="100000003" />
+  <input type="hidden" id="workId" name="workRelationId" value="100000004" />
+  <input type="hidden" id="answerId" name="workAnswerId" value="100000005" />
+  <input type="hidden" id="pyFlag" name="pyFlag" value="" />
+  <input type="hidden" id="questionIds" name="answerwqbid" value="" />
+  <input type="hidden" id="uploadTimeStamp" value="1700000000000" />
+  <input type="hidden" id="userId" value="900000001" />
+  <input type="hidden" id="uploadEnc" value="0123456789abcdef0123456789abcdef" />
+  <div class="padBom50 questionLi fontLabel singleQuesId" typeName="报告" id="question100000006" data="100000006">
+    <h3>1. 自我成长报告</h3>
+    <input type="hidden" id="answertype100000006" name="answertype100000006" value="4" />
+    <textarea id="answer100000006" name="answer100000006"></textarea>
+  </div>
+</form>
+</body></html>
+"""
+
+
+def test_parse_work_page() -> None:
+    parsed = parse_work_page(_HTML)
+    assert parsed["action"].startswith("/mooc-ans/work/addStudentWorkNewWeb?")
+    assert parsed["method"] == "POST"
+    assert parsed["questions"] == [
+        {
+            "qid": "100000006",
+            "type_code": "4",
+            "type_name": "报告",
+            "qtype": "short",
+            "index": 1,
+        }
+    ]
+    assert parsed["base_data"]["courseId"] == "100000002"
+    assert parsed["base_data"]["workRelationId"] == "100000004"
+    assert parsed["upload"]["enc"] == "0123456789abcdef0123456789abcdef"
+    assert parsed["upload"]["uid"] == "900000001"
+    assert "ueditorupload/attachment" in parsed["upload"]["url"]
+
+
+def test_build_submit_url_adds_parameters() -> None:
+    parsed = parse_work_page(_HTML)
+    url = build_submit_url(
+        parsed["action"],
+        "https://mooc1-api.chaoxing.com/mooc-ans/mooc2/work/dowork?workId=100000004",
+    )
+    assert url.startswith("https://mooc1-api.chaoxing.com/mooc-ans/work/addStudentWorkNewWeb?")
+    assert "token=abc" in url
+    assert "pyFlag=" in url
+    assert "ua=pc" in url
+    assert "formType=post" in url
+    assert "saveStatus=1" in url
+    assert "version=1" in url
+
+
+def test_text_to_editor_html() -> None:
+    html = text_to_editor_html("# 标题\n第一段\n\n第二段 <b>&")
+    assert html == "<p>标题<br>第一段</p><p>第二段 &lt;b&gt;&amp;</p>"
+
+
+def test_attachment_iframe_html() -> None:
+    upload = {
+        "state": "SUCCESS",
+        "url": "https://mooc1-api.chaoxing.com/ananas/status?objectId=abc123",
+        "original": "测试学生202600000001.pdf",
+        "fileType": ".pdf",
+        "size": 175601,
+    }
+    html = build_attachment_iframe_html(upload)
+    assert "attach-iframe" in html
+    assert 'objectid="abc123"' in html
+    assert 'filename="测试学生202600000001.pdf"' in html
+    assert 'filetype="pdf"' in html
+    assert 'filesize="175601"' in html
+    import re
+
+    m = re.search(r'\bname="([^"]+)"', html)
+    assert m
+    decoded = unquote(base64.b64decode(m.group(1)).decode("ascii"))
+    obj = json.loads(decoded)
+    assert obj["objectid"] == "abc123"
+    assert obj["name"] == "测试学生202600000001.pdf"
+    assert obj["type"] == "pdf"
+
+
+def test_build_form_data_with_attachment() -> None:
+    parsed = parse_work_page(_HTML)
+    data = build_form_data(
+        parsed,
+        {1: "我的第一段。\n\n我的第二段。"},
+        ['<div class="editor-iframe"></div>'],
+        py_flag="",
+    )
+    assert data["answerwqbid"] == "100000006,"
+    assert data["pyFlag"] == ""
+    assert data["answertype100000006"] == "4"
+    assert data["answer100000006"].startswith("<p>我的第一段。</p><p>我的第二段。</p>")
+    assert data["answer100000006"].endswith('<div class="editor-iframe"></div>')
+    assert data["workRelationId"] == "100000004"

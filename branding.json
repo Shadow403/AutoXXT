@@ -1,0 +1,7 @@
+{
+  "name": "AUTOXXT",
+  "subtitle": "AI 作业工作台",
+  "description": "学习通作业 AI 自动代做与报告系统",
+  "favicon": "/api/docs/static/app-favicon.svg",
+  "docs_favicon": "/api/docs/static/favicon.svg"
+}

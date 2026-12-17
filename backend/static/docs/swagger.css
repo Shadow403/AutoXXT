@@ -1,0 +1,341 @@
+:root {
+      color-scheme: light;
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-2: #f3f5f9;
+      --surface-3: #e9edf4;
+      --text: #0f172a;
+      --text-2: #3f4b5f;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.12);
+      --code-bg: #111827;
+      --code-text: #e5edf8;
+      --toolbar-bg: rgba(255, 255, 255, 0.86);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --prop-type: #6d28d9;
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0d1017;
+      --surface: #151a24;
+      --surface-2: #1b2230;
+      --surface-3: #242d3e;
+      --text: #e7ecf4;
+      --text-2: #b7c3d4;
+      --muted: #8b9bb1;
+      --border: #2a3345;
+      --border-strong: #3b485e;
+      --accent: #818cf8;
+      --accent-soft: rgba(129, 140, 248, 0.16);
+      --code-bg: #0b1018;
+      --code-text: #dbe6f4;
+      --toolbar-bg: rgba(13, 16, 23, 0.86);
+      --shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      --prop-type: #c4b5fd;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); }
+    body {
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .docs-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      border-bottom: 1px solid var(--border);
+      background: var(--toolbar-bg);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+    .docs-toolbar-inner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 58px;
+      max-width: 1508px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    .docs-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .docs-brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #818cf8, #22d3ee);
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.14);
+    }
+    .docs-brand-sub {
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    .docs-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+    .docs-link {
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .docs-link:hover { color: var(--text); background: var(--surface-2); }
+    .auth-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border: 1.5px solid var(--accent);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .auth-btn:hover { background: var(--surface-2); }
+    .auth-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .auth-btn svg { width: 15px; height: 15px; flex-shrink: 0; fill: #34d399; }
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 4px;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+    }
+    .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .theme-toggle svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .theme-toggle .icon-sun { display: none; }
+    html[data-theme="dark"] .theme-toggle .icon-sun { display: inline-flex; }
+    html[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+    .docs-shell { padding-bottom: 44px; }
+
+    /* ---------- Swagger UI theme overrides ---------- */
+    .swagger-ui {
+      color: var(--text);
+      font-family: inherit;
+      background: transparent;
+    }
+    .swagger-ui .wrapper { max-width: 1460px; padding: 0 24px; }
+    .swagger-ui .info { margin: 28px 0 22px; }
+    .swagger-ui .info .title { color: var(--text) !important; font-weight: 700; }
+    .swagger-ui .info .title small { background: var(--accent) !important; color: #fff !important; }
+    .swagger-ui .info .title small.version-stamp { background-color: var(--accent) !important; }
+    .swagger-ui .info .title small pre { background: transparent !important; color: #fff !important; }
+    .swagger-ui .info p, .swagger-ui .info li, .swagger-ui .info .base-url,
+    .swagger-ui .info h1, .swagger-ui .info h2, .swagger-ui .info h3,
+    .swagger-ui .info h4, .swagger-ui .info h5, .swagger-ui .info a { color: var(--text-2) !important; }
+    .swagger-ui .info code { background: var(--surface-2) !important; color: var(--text) !important; }
+    .swagger-ui .info .description .markdown, .swagger-ui .info .description .renderedMarkdown { color: var(--text-2) !important; }
+    /*
+     * Authorize 按钮已移到顶部工具栏：隐藏原生按钮与 scheme 面板外观。
+     * 不能对 .scheme-container 用 display:none —— Swagger 原生鉴权弹窗 .dialog-ux
+     * 就渲染在这个容器里，隐藏容器会导致点击按钮后弹窗不可见（看似没反应）。
+     * 这里用零高度 + 透明无边框隐藏面板，同时保留 overflow:visible 让固定定位弹窗正常显示。
+     */
+    .swagger-ui .scheme-container {
+      height: 0 !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+    }
+    .swagger-ui .scheme-container .schemes {
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .swagger-ui .scheme-container .auth-wrapper > .btn.authorize { display: none !important; }
+    .swagger-ui .scheme-container .schemes > label, .swagger-ui .servers-title { color: var(--text-2) !important; }
+    .swagger-ui select {
+      border-color: var(--border-strong) !important;
+      border-radius: 8px !important;
+      background: var(--surface) !important;
+      color: var(--text) !important;
+    }
+    .swagger-ui input[type="text"], .swagger-ui input[type="password"], .swagger-ui input[type="search"],
+    .swagger-ui textarea {
+      border-color: var(--border) !important;
+      border-radius: 8px !important;
+      background: var(--surface) !important;
+      color: var(--text) !important;
+    }
+    .swagger-ui .opblock-tag-section { margin: 0 0 8px; }
+    .swagger-ui .opblock-tag {
+      padding: 14px 0 10px;
+      border-bottom: 1px solid var(--border) !important;
+      background: transparent !important;
+      color: var(--text) !important;
+      font-size: 18px;
+    }
+    .swagger-ui .opblock-tag small { color: var(--muted) !important; }
+    .swagger-ui .opblock-tag:hover { background: transparent !important; }
+    .swagger-ui .opblock {
+      margin: 0 0 10px !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px !important;
+      background: var(--surface) !important;
+      box-shadow: none !important;
+      overflow: hidden;
+    }
+    .swagger-ui .opblock .opblock-summary {
+      padding: 8px 12px;
+      border-bottom: none !important;
+      background: transparent !important;
+    }
+    .swagger-ui .opblock.is-open .opblock-summary { border-bottom: 1px solid var(--border) !important; }
+    .swagger-ui .opblock .opblock-summary:hover { background: var(--surface-2) !important; }
+    .swagger-ui .opblock .opblock-summary-method {
+      border-radius: 7px !important;
+      box-shadow: none !important;
+      text-shadow: none !important;
+      font-weight: 700;
+    }
+    .swagger-ui .opblock .opblock-summary-path,
+    .swagger-ui .opblock .opblock-summary-path__deprecated { color: var(--text) !important; }
+    .swagger-ui .opblock .opblock-summary-description { color: var(--muted) !important; }
+    .swagger-ui .opblock .opblock-summary .authorization__btn svg,
+    .swagger-ui .expand-operation svg { fill: var(--muted) !important; }
+    .swagger-ui .opblock-body { background: var(--surface) !important; }
+    .swagger-ui .opblock-section-header {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2) !important;
+      box-shadow: none !important;
+    }
+    .swagger-ui .opblock-section-header h4, .swagger-ui .opblock-section-header label { color: var(--text) !important; }
+    .swagger-ui .opblock .tab-header .tab-item.active h4 span:after { background: var(--accent) !important; }
+    .swagger-ui .opblock-description-wrapper p, .swagger-ui .opblock-external-docs-wrapper p,
+    .swagger-ui .opblock-title_normal p { color: var(--text-2) !important; }
+    .swagger-ui .parameters-container { background: transparent !important; }
+    .swagger-ui .parameters-col_description p, .swagger-ui .parameter__name,
+    .swagger-ui .parameter__type, .swagger-ui .parameter__in { color: var(--text) !important; }
+    .swagger-ui .parameter__name.required span { color: #ef4444; }
+    .swagger-ui table thead tr td, .swagger-ui table thead tr th {
+      border-bottom-color: var(--border) !important;
+      color: var(--text-2) !important;
+    }
+    .swagger-ui table tbody tr td { border-top-color: var(--border) !important; }
+    .swagger-ui .responses-inner { padding: 16px 14px; }
+    .swagger-ui .response-col_status, .swagger-ui .response-col_links { color: var(--text) !important; }
+    .swagger-ui .response-col_description__inner div.markdown,
+    .swagger-ui .response-col_description__inner div.renderedMarkdown,
+    .swagger-ui .response-col_description__inner div.markdown p,
+    .swagger-ui .response-col_description__inner div.renderedMarkdown p { color: var(--text-2) !important; }
+    .swagger-ui .markdown code, .swagger-ui .renderedMarkdown code {
+      border-radius: 4px;
+      background: var(--surface-2) !important;
+      color: var(--text) !important;
+    }
+    .swagger-ui .highlight-code { background: transparent !important; }
+    .swagger-ui .highlight-code pre, .swagger-ui .microlight, .swagger-ui pre.microlight {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--code-bg) !important;
+      color: var(--code-text) !important;
+    }
+    .swagger-ui .copy-to-clipboard { border-radius: 6px; background: var(--surface-3) !important; }
+    .swagger-ui .copy-to-clipboard button { background: transparent !important; color: var(--text) !important; }
+    .swagger-ui .models { margin-bottom: 24px; border: none; background: transparent; box-shadow: none; }
+    .swagger-ui .model-container { border-radius: 10px; background: var(--surface-2) !important; }
+    .swagger-ui .model-box { background: transparent !important; }
+    .swagger-ui .model-title, .swagger-ui .model-title__text, .swagger-ui .models-control { color: var(--text) !important; }
+    .swagger-ui .model, .swagger-ui .property, .swagger-ui .prop-name,
+    .swagger-ui .prop-type, .swagger-ui .prop-format, .swagger-ui .model-hint { color: var(--text-2) !important; }
+    .swagger-ui .prop-type { color: var(--prop-type) !important; }
+    .swagger-ui .tab li { color: var(--muted) !important; }
+    .swagger-ui .tab li.active { color: var(--text) !important; }
+    .swagger-ui .tab { background: transparent; }
+    .swagger-ui .btn {
+      border-color: var(--border-strong) !important;
+      border-radius: 8px;
+      background: transparent !important;
+      color: var(--text) !important;
+      box-shadow: none !important;
+    }
+    .swagger-ui .btn:hover { background: var(--surface-2) !important; }
+    .swagger-ui .btn.execute { border-color: var(--accent) !important; background: var(--accent) !important; color: #fff !important; }
+    .swagger-ui .btn.authorize { border-color: var(--accent) !important; color: var(--accent) !important; background: transparent !important; }
+    .swagger-ui .btn.authorize svg { fill: var(--accent) !important; }
+    .swagger-ui .btn.try-out__btn { color: var(--text) !important; border-color: var(--border-strong) !important; }
+    .swagger-ui .btn.try-out__btn.cancel { color: #ef4444 !important; border-color: #ef4444 !important; }
+    .swagger-ui .btn.cancel { color: #ef4444 !important; }
+    .swagger-ui .dialog-ux .modal-ux {
+      border: 1px solid var(--border) !important;
+      border-radius: 14px;
+      background: var(--surface) !important;
+      color: var(--text) !important;
+      box-shadow: var(--shadow) !important;
+    }
+    .swagger-ui .dialog-ux .modal-ux-header {
+      border-bottom: 1px solid var(--border) !important;
+      border-radius: 14px 14px 0 0;
+      background: var(--surface-2) !important;
+    }
+    .swagger-ui .dialog-ux .modal-ux-header h3 { color: var(--text) !important; }
+    .swagger-ui .dialog-ux .modal-ux-content { background: var(--surface) !important; }
+    .swagger-ui .dialog-ux .modal-ux-content h4, .swagger-ui .dialog-ux .modal-ux-content p,
+    .swagger-ui .dialog-ux .modal-ux-content label { color: var(--text) !important; }
+    .swagger-ui .dialog-ux .modal-ux-header .close-modal svg { fill: var(--muted) !important; }
+    .swagger-ui .errors-wrapper {
+      border-color: rgba(239, 68, 68, 0.35) !important;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.1) !important;
+      color: var(--text) !important;
+    }
+    .swagger-ui .errors-wrapper .errors h4, .swagger-ui .errors-wrapper .errors small { color: #f87171 !important; }
+    .swagger-ui .footer, .swagger-ui .footer h1, .swagger-ui .footer a { color: var(--muted) !important; }
+    .swagger-ui .download-url-wrapper .select-label { color: var(--text-2) !important; }
+    .swagger-ui .loading-container .loading:after { border-color: var(--accent) transparent transparent !important; }
+    .swagger-ui .authorization__btn { opacity: 0.85; }
+    .swagger-ui .opblock-summary-method { color: #fff !important; }
+    @media (max-width: 720px) {
+      .docs-toolbar-inner { padding: 0 14px; gap: 8px; }
+      .docs-brand-sub { display: none; }
+      .docs-link { padding: 6px 7px; }
+      .theme-toggle { padding: 6px 10px; }
+      .swagger-ui .wrapper { padding: 0 12px; }
+      .auth-btn { padding: 6px 9px; }
+    }

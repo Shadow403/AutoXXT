@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="API Docs">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="0.55" stop-color="#4338ca"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="slash" x1="36" y1="16" x2="28" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#67e8f9"/>
+      <stop offset="1" stop-color="#a5b4fc"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14.5" fill="none" stroke="#ffffff" stroke-opacity="0.18"/>
+  <path d="M25 16c-6 0-9 3-9 9v3.5c0 3-1.7 5-5 5.5 3.3.5 5 2.5 5 5.5V43c0 6 3 9 9 9" fill="none" stroke="#e0e7ff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M39 16c6 0 9 3 9 9v3.5c0 3 1.7 5 5 5.5-3.3.5-5 2.5-5 5.5V43c0 6-3 9-9 9" fill="none" stroke="#e0e7ff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36 18L28 46" fill="none" stroke="url(#slash)" stroke-width="5" stroke-linecap="round"/>
+</svg>

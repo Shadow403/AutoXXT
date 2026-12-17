@@ -1,0 +1,190 @@
+"""认证接口：二维码登录 / 密码登录 / 个人信息。"""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.deps import require_confirmed
+from app.models.schemas import (
+    LoginResult,
+    PasswordLoginRequest,
+    Profile,
+    QrLoginResponse,
+    QrStatus,
+    QrStatusResponse,
+    RestoreLoginRequest,
+)
+from app.services.session import build_client, session_manager
+
+router = APIRouter()
+
+
+async def _close(client: Any) -> None:
+    close = getattr(client, "close", None)
+    if callable(close):
+        await close()
+
+
+@router.post("/qr/create", response_model=QrLoginResponse)
+async def create_qr() -> QrLoginResponse:
+    session_id = session_manager.new_session_id()
+    client = build_client(None)
+    try:
+        result = await client.create_qr(session_id)
+    finally:
+        await _close(client)
+
+    # 持久化 uuid / enc 及登录页 Cookie，供后续轮询使用
+    cookies: list[dict] = []
+    if hasattr(client, "_client"):
+        from app.services.chaoxing import export_cookies
+
+        cookies = export_cookies(client._client)  # type: ignore[attr-defined]
+    session_manager.save_qr(session_id, result.uuid, result.enc, cookies)
+    return result
+
+
+@router.post("/qr/status", response_model=QrStatusResponse)
+async def qr_status(payload: dict[str, str]) -> QrStatusResponse:
+    session_id = str(payload.get("session_id", "") or "").strip()
+    if not session_id:
+        raise HTTPException(status_code=400, detail="缺少 session_id 参数")
+    data = session_manager.get(session_id)
+    if not data:
+        raise HTTPException(status_code=404, detail="会话不存在")
+
+    client = build_client(data)
+    try:
+        result = await client.poll_qr(data.get("uuid", ""), data.get("enc", ""))
+    finally:
+        await _close(client)
+
+    status = result.get("status")
+    if status == QrStatus.CONFIRMED:
+        uid = result.get("uid", "") or "unknown"
+        nickname = result.get("nickname", "") or "学习通用户"
+        session_manager.confirm(session_id, uid, nickname, result.get("cookies", []))
+        return QrStatusResponse(
+            status=QrStatus.CONFIRMED,
+            message="登录成功",
+            uid=uid,
+            nickname=nickname,
+            token=session_id,
+        )
+    if status == QrStatus.SCANNED:
+        return QrStatusResponse(
+            status=QrStatus.SCANNED,
+            message="已扫码，请在手机上确认",
+            nickname=result.get("nickname"),
+            uid=result.get("uid"),
+        )
+    return QrStatusResponse(status=QrStatus.WAITING, message="等待扫码")
+
+
+@router.post("/password", response_model=LoginResult)
+async def password_login(req: PasswordLoginRequest) -> LoginResult:
+    session_id = session_manager.new_session_id()
+    client = build_client(None)
+    try:
+        result = await client.login_password(req.username, req.password)
+    finally:
+        await _close(client)
+
+    if not result.get("ok"):
+        raise HTTPException(status_code=401, detail=result.get("message", "登录失败"))
+
+    profile = result["profile"]
+    session_manager.save_password(
+        session_id,
+        profile.get("uid", ""),
+        profile.get("nickname", ""),
+        result.get("cookies", []),
+    )
+    school = str(profile.get("school") or "").strip()
+    if school:
+        sd = session_manager.get(session_id) or {}
+        sd["school"] = school
+        session_manager.store.save(session_id, sd)
+    return LoginResult(
+        token=session_id,
+        uid=profile.get("uid", ""),
+        nickname=profile.get("nickname", ""),
+        school=school,
+    )
+
+
+@router.post("/restore", response_model=LoginResult)
+async def restore_login(req: RestoreLoginRequest) -> LoginResult:
+    """历史账号快捷登录/切换：校验服务端 token 与学习通 Cookie 仍有效后恢复会话。"""
+    token = str(req.token or "").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="登录凭证不存在或已过期，请重新登录")
+    data = session_manager.get(token)
+    if not data or not data.get("confirmed"):
+        raise HTTPException(status_code=401, detail="登录凭证不存在或已过期，请重新登录")
+    client = build_client(data)
+    try:
+        try:
+            fresh = await client.get_profile()
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=401, detail="学习通登录凭证已过期，请重新登录") from exc
+    finally:
+        await _close(client)
+    old_nickname = str(data.get("nickname") or "").strip()
+    nickname = str(fresh.get("nickname") or "").strip()
+    school = str(fresh.get("school") or "").strip()
+    uid = str(fresh.get("uid") or data.get("uid") or "").strip()
+    # 真实学习通 Cookie 失效时页面会回到登录页：无昵称/无学校，只剩 UID cookie；
+    # 若原会话有真实昵称而现在只剩默认“学习通用户”，判定凭证过期（不删除历史记录由前端处理）。
+    client_name = client.__class__.__name__
+    if (
+        client_name != "MockChaoxingClient"
+        and nickname in {"", "学习通用户"}
+        and not school
+        and old_nickname not in {"", "学习通用户"}
+    ):
+        raise HTTPException(status_code=401, detail="学习通登录凭证已过期，请重新登录")
+    if not uid or (not nickname and not old_nickname):
+        raise HTTPException(status_code=401, detail="学习通登录凭证已过期，请重新登录")
+    data.update(
+        {
+            "uid": uid,
+            "nickname": nickname or old_nickname or "学习通用户",
+            "school": school or str(data.get("school") or ""),
+        }
+    )
+    session_manager.store.save(token, data)
+    return LoginResult(
+        token=token,
+        uid=uid,
+        nickname=str(data.get("nickname") or "学习通用户"),
+        school=str(data.get("school") or ""),
+    )
+
+
+@router.get("/profile", response_model=Profile)
+async def profile(token: str = Depends(require_confirmed)) -> Profile:
+    data = session_manager.get(token) or {}
+    # 实时从学习通拉取真实昵称（避免登录时缓存到加密 token 的旧值）
+    client = build_client(data)
+    try:
+        fresh = await client.get_profile()
+    finally:
+        await _close(client)
+    nickname = fresh.get("nickname") or data.get("nickname", "")
+    uid = fresh.get("uid") or data.get("uid", "")
+    school = str(fresh.get("school") or data.get("school") or "")
+    if (nickname and nickname != data.get("nickname")) or (
+        school and school != data.get("school")
+    ):
+        data["nickname"] = nickname
+        data["uid"] = uid
+        data["school"] = school
+        session_manager.store.save(token, data)
+    return Profile(
+        uid=uid,
+        nickname=nickname or "学习通用户",
+        token=token,
+        school=school,
+    )
