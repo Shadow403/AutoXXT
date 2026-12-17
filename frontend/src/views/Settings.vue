@@ -10,6 +10,13 @@ const storage = ref(null)
 const loading = ref(false)
 const savingAutoSubmit = ref(false)
 const brandingStore = useBrandingStore()
+const isProduction = import.meta.env.PROD
+
+const heroSub = computed(() =>
+  isProduction
+    ? '配置 AI 完成作业后的提交策略，查看应用版本与品牌信息。'
+    : '配置 AI 完成作业后的提交策略，查看当前模型接入、数据存储与版本信息。'
+)
 
 const providerLabel = computed(() => {
   const provider = settings.value?.ai_provider || ''
@@ -91,12 +98,12 @@ const collectionItems = computed(() => {
 async function load(silent = false) {
   if (!silent) loading.value = true
   try {
-    const [s, st] = await Promise.all([
-      getSettings({ silentError: silent }),
-      getStorageInfo({ silentError: silent })
-    ])
+    const requests = [getSettings({ silentError: silent })]
+    // 生产环境不展示配置信息，也不请求存储配置/数据库路径等敏感运维数据
+    if (!isProduction) requests.push(getStorageInfo({ silentError: silent }))
+    const [s, st] = await Promise.all(requests)
     settings.value = s
-    storage.value = st
+    storage.value = isProduction ? null : st
   } catch (e) {
     /* 请求层已统一提示；自动刷新时静默 */
   } finally {
@@ -136,7 +143,7 @@ onMounted(() => {
         <div class="page-eyebrow">Settings</div>
         <h2 class="page-hero-title">系统设置</h2>
         <div class="page-hero-sub">
-          配置 AI 完成作业后的提交策略，查看当前模型接入、数据存储与版本信息。
+          {{ heroSub }}
         </div>
       </div>
       <div class="page-actions">
@@ -144,7 +151,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="summary-grid">
+    <div class="summary-grid" :class="{ 'is-production': isProduction }">
       <div class="summary-card">
         <div class="summary-icon tone-indigo"><el-icon><Promotion /></el-icon></div>
         <div class="summary-content">
@@ -153,7 +160,7 @@ onMounted(() => {
           <div class="summary-sub">{{ statusSummary }}</div>
         </div>
       </div>
-      <div class="summary-card">
+      <div v-if="!isProduction" class="summary-card">
         <div class="summary-icon tone-violet"><el-icon><MagicStick /></el-icon></div>
         <div class="summary-content">
           <div class="summary-label">当前 AI 模型</div>
@@ -161,7 +168,7 @@ onMounted(() => {
           <div class="summary-sub">{{ providerLabel }}</div>
         </div>
       </div>
-      <div class="summary-card">
+      <div v-if="!isProduction" class="summary-card">
         <div class="summary-icon tone-teal"><el-icon><Coin /></el-icon></div>
         <div class="summary-content">
           <div class="summary-label">数据存储</div>
@@ -231,8 +238,8 @@ onMounted(() => {
       </div>
     </section>
 
-    <div class="settings-columns">
-      <section class="surface-card">
+    <div class="settings-columns" :class="{ 'is-production': isProduction }">
+      <section v-if="!isProduction" class="surface-card">
         <div class="surface-head settings-card-head">
           <div class="head-left">
             <span class="card-icon"><el-icon><MagicStick /></el-icon></span>
@@ -310,7 +317,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <section class="surface-card storage-card settings-card-wide">
+      <section v-if="!isProduction" class="surface-card storage-card settings-card-wide">
         <div class="surface-head settings-card-head">
           <div class="head-left">
             <span class="card-icon"><el-icon><Coin /></el-icon></span>
@@ -921,6 +928,25 @@ onMounted(() => {
 :global(html.dark) .brand-panel::after {
   background: radial-gradient(circle, rgba(45, 212, 191, 0.24), transparent 68%);
 }
+.summary-grid.is-production {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.settings-columns.is-production {
+  grid-template-columns: 1fr;
+}
+.settings-columns.is-production .about-card .surface-body {
+  flex-direction: row;
+  align-items: center;
+  gap: 18px;
+}
+.settings-columns.is-production .about-card .brand-panel {
+  flex: 1;
+  min-height: 96px;
+}
+.settings-columns.is-production .about-card .version-tiles {
+  flex: 0 0 340px;
+  margin-top: 0;
+}
 @media (max-width: 1100px) {
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -951,6 +977,18 @@ onMounted(() => {
   }
   .storage-overview {
     grid-template-columns: 1fr;
+  }
+  .settings-columns.is-production .about-card .surface-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .settings-columns.is-production .about-card .brand-panel {
+    min-height: 0;
+  }
+  .settings-columns.is-production .about-card .version-tiles {
+    flex: none;
+    width: 100%;
   }
 }
 @media (max-width: 560px) {
