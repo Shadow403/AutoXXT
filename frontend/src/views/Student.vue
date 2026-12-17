@@ -861,7 +861,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.35fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 .lower-grid > .surface-card {
   display: flex;
@@ -869,12 +869,13 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .lower-grid > .surface-card > .surface-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 .prompt-card {
-  position: sticky;
-  top: 12px;
-  align-self: start;
+  align-self: stretch;
 }
 .prompt-card .surface-body {
   display: flex;
@@ -1021,7 +1022,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-top: 12px;
+  margin-top: auto;
+  padding-top: 12px;
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--el-text-color-secondary);
@@ -1046,6 +1048,16 @@ onBeforeUnmount(() => {
   line-height: 1.85;
   padding: 12px 14px;
   min-height: 228px !important;
+}
+.prompt-input {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.prompt-input :deep(.el-textarea__inner) {
+  flex: 1 1 auto;
+  height: auto;
 }
 .prompt-actions {
   display: flex;
@@ -1080,10 +1092,6 @@ onBeforeUnmount(() => {
 @media (max-width: 1080px) {
   .lower-grid {
     grid-template-columns: 1fr;
-  }
-  .prompt-card {
-    position: static;
-    top: auto;
   }
 }
 @media (max-width: 860px) {
