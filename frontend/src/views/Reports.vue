@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   listReports,
@@ -25,6 +25,77 @@ const hasSource = ref(false)
 const filePreviewVisible = ref(false)
 const filePreviewFile = ref(null)
 const filePreviewIndex = ref(0)
+
+// ---- 列表筛选 / 排序 / 分页（与作业列表一致）----
+const filterCourse = ref('')
+const filterFormat = ref('')
+const filterKeyword = ref('')
+const filterDate = ref([])
+const reportSort = ref('newest')
+const page = ref(1)
+const pageSize = ref(10)
+
+const courseOptions = computed(() => {
+  const set = new Set(reports.value.map((r) => r.course_name).filter(Boolean))
+  return [...set]
+})
+
+const formatOptions = computed(() => {
+  const set = new Set()
+  for (const r of reports.value) {
+    for (const f of r.submission_formats || []) {
+      if (f) set.add(String(f).toLowerCase())
+    }
+  }
+  return [...set].sort()
+})
+
+const filteredReports = computed(() => {
+  const keyword = filterKeyword.value.trim().toLowerCase()
+  const list = reports.value.filter((r) => {
+    if (filterCourse.value && r.course_name !== filterCourse.value) return false
+    if (filterFormat.value) {
+      const formats = (r.submission_formats || []).map((f) => String(f).toLowerCase())
+      if (filterFormat.value === '__none__') {
+        if (formats.length) return false
+      } else if (!formats.includes(filterFormat.value)) {
+        return false
+      }
+    }
+    if (keyword) {
+      const haystack = `${r.assignment_title || ''} ${r.course_name || ''}`.toLowerCase()
+      if (!haystack.includes(keyword)) return false
+    }
+    if (filterDate.value?.length === 2 && r.created_at) {
+      const day = String(r.created_at).slice(0, 10)
+      if (day < filterDate.value[0] || day > filterDate.value[1]) return false
+    }
+    return true
+  })
+  const ts = (r) => {
+    const t = new Date(r.created_at).getTime()
+    return Number.isNaN(t) ? 0 : t
+  }
+  if (reportSort.value === 'oldest') {
+    list.sort((a, b) => ts(a) - ts(b))
+  } else if (reportSort.value === 'score') {
+    list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
+  } else if (reportSort.value === 'title') {
+    list.sort((a, b) => String(a.assignment_title || '').localeCompare(String(b.assignment_title || ''), 'zh-CN'))
+  } else {
+    list.sort((a, b) => ts(b) - ts(a))
+  }
+  return list
+})
+
+const pagedReports = computed(() => {
+  const start = (page.value - 1) * pageSize.value
+  return filteredReports.value.slice(start, start + pageSize.value)
+})
+
+watch([filterCourse, filterFormat, filterKeyword, filterDate, reportSort, pageSize], () => {
+  page.value = 1
+})
 
 async function loadReports(silent = false) {
   if (!silent) loading.value = true
@@ -168,37 +239,106 @@ onMounted(loadReports)
     </div>
 
     <section class="surface-card">
+      <div class="filter-panel">
+        <div class="filter-grid">
+          <div class="filter-field">
+            <span class="filter-label">课程</span>
+            <el-select v-model="filterCourse" placeholder="全部课程" clearable>
+              <el-option v-for="c in courseOptions" :key="c" :label="c" :value="c" />
+            </el-select>
+          </div>
+          <div class="filter-field">
+            <span class="filter-label">提交文件格式</span>
+            <el-select v-model="filterFormat" placeholder="全部格式" clearable>
+              <el-option
+                v-for="f in formatOptions"
+                :key="f"
+                :label="String(f).toUpperCase()"
+                :value="f"
+              />
+              <el-option label="无提交文件" value="__none__" />
+            </el-select>
+          </div>
+          <div class="filter-field filter-field-wide">
+            <span class="filter-label">搜索</span>
+            <el-input v-model="filterKeyword" placeholder="搜索作业标题 / 课程" clearable>
+              <template #prefix><el-icon><Search /></el-icon></template>
+            </el-input>
+          </div>
+          <div class="filter-field filter-field-wide">
+            <span class="filter-label">生成日期范围</span>
+            <el-date-picker
+              v-model="filterDate"
+              type="daterange"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              value-format="YYYY-MM-DD"
+            />
+          </div>
+          <div class="filter-field">
+            <span class="filter-label">排序方式</span>
+            <el-select v-model="reportSort">
+              <el-option label="最新生成" value="newest" />
+              <el-option label="最早生成" value="oldest" />
+              <el-option label="按预估得分" value="score" />
+              <el-option label="按标题" value="title" />
+            </el-select>
+          </div>
+        </div>
+      </div>
+
       <div class="list-table-head">
         <div>
           <div class="surface-title">全部报告</div>
-          <div class="surface-sub">按生成时间倒序展示，点击「查看」进入报告详情</div>
+          <div class="surface-sub">点击任意一行或报告标题，查看作答详情、报告预览与提交文件</div>
         </div>
         <span class="list-count">
-          {{ loading && !loadedOnce ? '加载中…' : `共 ${reports.length} 份` }}
+          {{ loading && !loadedOnce ? '加载中…' : `共 ${filteredReports.length} 份` }}
         </span>
       </div>
       <div v-if="loading && !loadedOnce" class="table-skeleton">
         <div v-for="n in 6" :key="n" class="skeleton-row">
+          <span class="skeleton-block" style="width: 15%"></span>
           <span class="skeleton-block" style="width: 26%"></span>
-          <span class="skeleton-block" style="width: 12%; margin-left: auto"></span>
+          <span class="skeleton-block" style="width: 11%; margin-left: auto"></span>
           <span class="skeleton-block" style="width: 9%"></span>
-          <span class="skeleton-block" style="width: 9%"></span>
-          <span class="skeleton-block" style="width: 14%"></span>
+          <span class="skeleton-block" style="width: 13%"></span>
           <span class="skeleton-block" style="width: 7%"></span>
         </div>
       </div>
-      <el-table v-else :data="reports" empty-text="暂无报告" class="content-fade">
-        <el-table-column prop="assignment_title" label="作业" min-width="230" show-overflow-tooltip />
-        <el-table-column prop="course_name" label="课程" width="160" />
-        <el-table-column label="提交文件" width="130">
+      <el-table
+        v-else
+        :data="pagedReports"
+        empty-text="暂无报告"
+        row-class-name="clickable-row"
+        class="content-fade"
+        @row-click="openDetail"
+      >
+        <el-table-column label="课程" width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="course-cell">{{ row.course_name || '—' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="报告标题" min-width="260" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-link type="primary" :underline="false" @click.stop="openDetail(row)">
+              {{ row.assignment_title || '未命名报告' }}
+            </el-link>
+            <el-tag v-if="row.docx_path" size="small" type="success" effect="plain" class="report-inline-tag">
+              DOCX
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="提交文件" width="170">
           <template #default="{ row }">
             <el-tag v-if="row.submission_formats?.length" size="small" type="success" effect="plain">
               {{ formatList(row.submission_formats) }}
             </el-tag>
-            <span v-else class="text-muted">—</span>
+            <span v-else class="text-muted">在线作答</span>
           </template>
         </el-table-column>
-        <el-table-column label="预估得分" width="120">
+        <el-table-column label="预估得分" width="130">
           <template #default="{ row }">
             <el-tag v-if="row.score != null" size="small" :type="row.score >= 80 ? 'success' : 'warning'" effect="plain">
               {{ row.score }} / {{ row.total }}
@@ -206,17 +346,29 @@ onMounted(loadReports)
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="生成时间" width="185">
+        <el-table-column label="生成时间" width="190" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="table-time">{{ formatDateTime(row.created_at) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="110" fixed="right" align="right">
+        <el-table-column label="操作" width="100" fixed="right" align="right">
           <template #default="{ row }">
-            <el-button type="primary" size="small" @click="openDetail(row)">查看</el-button>
+            <el-button type="primary" link size="small" @click.stop="openDetail(row)">查看详情</el-button>
           </template>
         </el-table-column>
       </el-table>
+      <div v-if="filteredReports.length" class="list-pagination">
+        <span class="list-count">共 {{ filteredReports.length }} 份</span>
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="pageSize"
+          :page-sizes="[10, 20, 50]"
+          :total="filteredReports.length"
+          layout="sizes, prev, pager, next, jumper"
+          background
+          small
+        />
+      </div>
     </section>
 
     <el-dialog
@@ -398,6 +550,40 @@ onMounted(loadReports)
 </template>
 
 <style scoped>
+.filter-panel {
+  padding: 18px 20px 6px;
+}
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.filter-field :deep(.el-select),
+.filter-field :deep(.el-date-editor),
+.filter-field :deep(.el-input) {
+  width: 100%;
+}
+.filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.report-inline-tag {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+:deep(.clickable-row) {
+  cursor: pointer;
+}
+.course-cell {
+  color: var(--el-text-color-regular);
+}
 .list-table-head {
   display: flex;
   align-items: center;
@@ -413,8 +599,30 @@ onMounted(loadReports)
   font-size: 12px;
   white-space: nowrap;
 }
+.list-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
 .table-time {
   color: var(--el-text-color-secondary);
+}
+@media (max-width: 1200px) {
+  .filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .list-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 .detail-dialog-head {
   min-width: 0;
