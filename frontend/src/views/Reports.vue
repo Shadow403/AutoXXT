@@ -12,6 +12,7 @@ import {
 } from '@/api/report'
 import RefreshControls from '@/components/RefreshControls.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import { renderMarkdown } from '@/utils/markdown'
 
 const route = useRoute()
 const router = useRouter()
@@ -45,6 +46,7 @@ const currentPreviewFile = computed(() => {
   const files = detail.value?.submission_files || []
   return files[reportFileIndex.value] || null
 })
+const renderedMarkdown = computed(() => renderMarkdown(detail.value?.markdown || ''))
 
 // ---- 列表筛选 / 排序 / 分页（与作业列表一致）----
 const filterCourse = ref('')
@@ -867,14 +869,19 @@ onMounted(loadFromQuery)
                   </article>
                 </div>
               </el-tab-pane>
-              <el-tab-pane label="文字报告" name="markdown">
+              <el-tab-pane name="markdown">
+                <template #label>
+                  <span>文字报告</span>
+                  <span class="report-tab-md">Markdown</span>
+                </template>
                 <div class="report-md">
-                  <pre>{{ detail.markdown }}</pre>
+                  <div v-if="renderedMarkdown" class="md-body" v-html="renderedMarkdown"></div>
+                  <el-empty v-else description="暂无文字报告" :image-size="72" />
                 </div>
               </el-tab-pane>
               <el-tab-pane
                 v-if="detail.docx_path"
-                label="在线预览"
+                label="模板对比"
                 name="preview"
               >
                 <div v-loading="previewLoading" class="preview-box">
@@ -1557,18 +1564,149 @@ onMounted(loadFromQuery)
   padding: 18px 24px 24px;
   scrollbar-width: thin;
 }
-.report-md pre {
-  margin: 0;
+.report-tab-md {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color);
+  color: var(--el-text-color-secondary);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 500;
+  vertical-align: 1px;
+}
+.report-md {
+  min-height: 240px;
+}
+.md-body {
   padding: 20px 24px;
   border-radius: 12px;
   border: 1px solid var(--el-border-color-lighter);
   background: var(--el-fill-color-lighter);
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: inherit;
+  color: var(--el-text-color-regular);
   font-size: 13.5px;
   line-height: 1.85;
+  word-break: break-word;
+}
+.md-body :deep(h1),
+.md-body :deep(h2),
+.md-body :deep(h3),
+.md-body :deep(h4),
+.md-body :deep(h5),
+.md-body :deep(h6) {
+  margin: 18px 0 10px;
+  line-height: 1.45;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+.md-body :deep(h1) {
+  margin-top: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  font-size: 21px;
+}
+.md-body :deep(h2) {
+  font-size: 18px;
+}
+.md-body :deep(h3) {
+  font-size: 15.5px;
+}
+.md-body :deep(h4) {
+  font-size: 14px;
+}
+.md-body :deep(p) {
+  margin: 0 0 12px;
+}
+.md-body :deep(p:last-child) {
+  margin-bottom: 0;
+}
+.md-body :deep(ul),
+.md-body :deep(ol) {
+  margin: 8px 0 14px;
+  padding-left: 24px;
+}
+.md-body :deep(li) {
+  margin: 4px 0;
+  line-height: 1.82;
+}
+.md-body :deep(strong) {
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.md-body :deep(del) {
+  opacity: 0.65;
+}
+.md-body :deep(code) {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  border: 1px solid var(--el-border-color-lighter);
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 12.5px;
   color: var(--el-text-color-regular);
+}
+.md-body :deep(pre.md-code) {
+  margin: 10px 0 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+  overflow-x: auto;
+  white-space: pre;
+  font-size: 12.5px;
+  line-height: 1.68;
+}
+.md-body :deep(pre.md-code code) {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: inherit;
+  color: var(--el-text-color-regular);
+}
+.md-body :deep(hr) {
+  margin: 18px 0;
+  border: none;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.md-body :deep(blockquote) {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--brand-primary);
+  border-radius: 0 8px 8px 0;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-secondary);
+}
+.md-body :deep(a) {
+  color: var(--brand-primary);
+  text-decoration: none;
+}
+.md-body :deep(a:hover) {
+  text-decoration: underline;
+}
+.md-body :deep(.md-table-wrap) {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+.md-body :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.md-body :deep(th),
+.md-body :deep(td) {
+  padding: 8px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  text-align: left;
+  vertical-align: top;
+}
+.md-body :deep(th) {
+  background: var(--el-fill-color);
+  font-weight: 600;
+  color: var(--el-text-color-primary);
 }
 .preview-box {
   min-height: 400px;
