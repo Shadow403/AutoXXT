@@ -554,9 +554,6 @@ onMounted(loadFromQuery)
             <el-link type="primary" :underline="false" @click.stop="openDetail(row)">
               {{ row.assignment_title || '未命名报告' }}
             </el-link>
-            <el-tag v-if="row.docx_path" size="small" type="success" effect="plain" class="report-inline-tag">
-              DOCX
-            </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="提交文件" width="170">
@@ -1021,10 +1018,6 @@ onMounted(loadFromQuery)
   font-size: 12px;
   font-weight: 600;
   color: var(--el-text-color-secondary);
-}
-.report-inline-tag {
-  margin-left: 6px;
-  vertical-align: 1px;
 }
 .report-completion-cell {
   display: flex;
