@@ -83,6 +83,8 @@ const pagedNotices = computed(() => {
   return filteredNotices.value.slice(start, start + pageSize.value)
 })
 
+function onPageChange() {}
+
 watch([filterCourse, filterKind, filterKeyword, filterDate, noticeSort, pageSize], () => {
   page.value = 1
 })
@@ -349,15 +351,14 @@ onMounted(() => {
         </el-table-column>
       </el-table>
       <div v-if="filteredNotices.length" class="list-pagination">
-        <span class="list-count">共 {{ filteredNotices.length }} 条</span>
         <el-pagination
           v-model:current-page="page"
           v-model:page-size="pageSize"
-          :page-sizes="[10, 20, 50]"
           :total="filteredNotices.length"
-          layout="sizes, prev, pager, next, jumper"
-          background
-          small
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="onPageChange"
+          @size-change="onPageChange"
         />
       </div>
     </section>
@@ -481,11 +482,8 @@ onMounted(() => {
 }
 .list-pagination {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
   padding: 14px 20px 16px;
-  border-top: 1px solid var(--el-border-color-lighter);
 }
 :deep(.clickable-row) {
   cursor: pointer;
@@ -608,10 +606,6 @@ onMounted(() => {
 @media (max-width: 760px) {
   .filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .list-pagination {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 </style>

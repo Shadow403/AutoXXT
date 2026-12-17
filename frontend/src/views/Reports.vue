@@ -93,6 +93,8 @@ const pagedReports = computed(() => {
   return filteredReports.value.slice(start, start + pageSize.value)
 })
 
+function onPageChange() {}
+
 watch([filterCourse, filterFormat, filterKeyword, filterDate, reportSort, pageSize], () => {
   page.value = 1
 })
@@ -358,15 +360,14 @@ onMounted(loadReports)
         </el-table-column>
       </el-table>
       <div v-if="filteredReports.length" class="list-pagination">
-        <span class="list-count">共 {{ filteredReports.length }} 份</span>
         <el-pagination
           v-model:current-page="page"
           v-model:page-size="pageSize"
-          :page-sizes="[10, 20, 50]"
           :total="filteredReports.length"
-          layout="sizes, prev, pager, next, jumper"
-          background
-          small
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="onPageChange"
+          @size-change="onPageChange"
         />
       </div>
     </section>
@@ -601,11 +602,8 @@ onMounted(loadReports)
 }
 .list-pagination {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
   padding: 14px 20px 16px;
-  border-top: 1px solid var(--el-border-color-lighter);
 }
 .table-time {
   color: var(--el-text-color-secondary);
@@ -618,10 +616,6 @@ onMounted(loadReports)
 @media (max-width: 760px) {
   .filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .list-pagination {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 .detail-dialog-head {
