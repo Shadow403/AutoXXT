@@ -623,13 +623,31 @@ onMounted(() => {
   font-size: 17px;
 }
 .model-banner {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 13px 14px;
   border-radius: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: linear-gradient(135deg, var(--el-fill-color-lighter), var(--el-fill-color));
+  border: 1px solid rgba(99, 102, 241, 0.18);
+  background-color: var(--el-fill-color-lighter);
+  background-image: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.04) 55%, transparent);
+}
+.model-banner::after {
+  content: '';
+  position: absolute;
+  right: -36px;
+  top: -54px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.22), transparent 66%);
+}
+.model-banner > * {
+  position: relative;
+  z-index: 1;
 }
 .model-icon {
   display: flex;
@@ -708,13 +726,31 @@ onMounted(() => {
   background: var(--el-fill-color-lighter);
 }
 .brand-panel {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 13px;
   padding: 16px 18px;
   border-radius: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: linear-gradient(135deg, var(--el-fill-color-lighter), var(--el-fill-color));
+  border: 1px solid rgba(20, 184, 166, 0.18);
+  background-color: var(--el-fill-color-lighter);
+  background-image: linear-gradient(135deg, rgba(20, 184, 166, 0.1), rgba(99, 102, 241, 0.06) 55%, rgba(139, 92, 246, 0.03));
+}
+.brand-panel::after {
+  content: '';
+  position: absolute;
+  right: -30px;
+  bottom: -70px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.18), transparent 66%);
+}
+.brand-panel > * {
+  position: relative;
+  z-index: 1;
 }
 .about-card .brand-panel {
   flex: 1;
@@ -866,6 +902,24 @@ onMounted(() => {
   text-align: center;
   font-size: 12.5px;
   color: var(--el-text-color-secondary);
+}
+:global(html.dark) .model-banner {
+  background-color: var(--el-bg-color);
+  background-image: linear-gradient(120deg, rgba(99, 102, 241, 0.22), rgba(139, 92, 246, 0.1) 50%, rgba(20, 184, 166, 0.04));
+  border-color: rgba(129, 140, 248, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 22px rgba(0, 0, 0, 0.18);
+}
+:global(html.dark) .model-banner::after {
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.28), transparent 68%);
+}
+:global(html.dark) .brand-panel {
+  background-color: var(--el-bg-color);
+  background-image: linear-gradient(120deg, rgba(20, 184, 166, 0.2), rgba(99, 102, 241, 0.11) 55%, rgba(139, 92, 246, 0.07));
+  border-color: rgba(45, 212, 191, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 22px rgba(0, 0, 0, 0.18);
+}
+:global(html.dark) .brand-panel::after {
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.24), transparent 68%);
 }
 @media (max-width: 1100px) {
   .summary-grid {
