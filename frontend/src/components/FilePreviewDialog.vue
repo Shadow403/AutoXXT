@@ -179,13 +179,36 @@ onBeforeUnmount(cleanup)
       <el-empty v-else-if="!loading" description="正在准备预览…" :image-size="60" />
     </div>
     <template #footer>
-      <el-button v-if="file" @click="downloadOriginal">下载原文件</el-button>
-      <el-button type="primary" @click="emit('update:modelValue', false)">关闭</el-button>
+      <div class="dialog-footer">
+        <el-button class="dialog-close-btn" @click="emit('update:modelValue', false)">关闭</el-button>
+        <div class="dialog-footer-actions">
+          <el-button v-if="file" type="primary" @click="downloadOriginal">下载原文件</el-button>
+        </div>
+      </div>
     </template>
   </el-dialog>
 </template>
 
 <style scoped>
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.dialog-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.dialog-footer .el-button {
+  margin-left: 0;
+}
 .file-preview-body {
   height: 72vh;
   min-height: 420px;

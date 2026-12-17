@@ -876,24 +876,28 @@ onMounted(loadFromQuery)
       </div>
 
       <template #footer>
-        <el-button
-          v-if="canOpenAssignment"
-          type="primary"
-          plain
-          @click="goAssignment"
-        >
-          查看原作业
-        </el-button>
-        <el-button
-          v-if="detail?.docx_path"
-          type="success"
-          plain
-          @click="downloadDocx"
-        >
-          下载 DOCX 文档
-        </el-button>
-        <el-button @click="downloadMarkdown">下载 Markdown</el-button>
-        <el-button type="primary" @click="detailVisible = false">关闭</el-button>
+        <div class="dialog-footer">
+          <el-button class="dialog-close-btn" @click="detailVisible = false">关闭</el-button>
+          <div class="dialog-footer-actions">
+            <el-button @click="downloadMarkdown">下载 Markdown</el-button>
+            <el-button
+              v-if="canOpenAssignment"
+              type="primary"
+              plain
+              @click="goAssignment"
+            >
+              查看原作业
+            </el-button>
+            <el-button
+              v-if="detail?.docx_path"
+              type="success"
+              plain
+              @click="downloadDocx"
+            >
+              下载 DOCX 文档
+            </el-button>
+          </div>
+        </div>
       </template>
     </el-dialog>
 
@@ -907,6 +911,25 @@ onMounted(loadFromQuery)
 </template>
 
 <style scoped>
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.dialog-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.dialog-footer .el-button {
+  margin-left: 0;
+}
 .report-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

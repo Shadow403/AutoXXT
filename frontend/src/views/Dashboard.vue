@@ -1777,8 +1777,9 @@ onUnmounted(() => {
       </div>
 
       <template #footer>
-        <div class="detail-footer">
-          <div class="detail-footer-left">
+        <div class="dialog-footer">
+          <el-button class="dialog-close-btn" @click="detailVisible = false">关闭</el-button>
+          <div class="dialog-footer-actions">
             <el-button
               v-if="currentTask?.report_id"
               type="primary"
@@ -1787,9 +1788,6 @@ onUnmounted(() => {
             >
               查看作业报告
             </el-button>
-          </div>
-          <div class="detail-footer-right">
-            <el-button @click="detailVisible = false">关闭</el-button>
             <template v-if="currentTask?.status === 'done'">
               <el-button :loading="reviewing" @click="onReject">驳回并重做</el-button>
               <el-button type="primary" :loading="reviewing" @click="onApprove">
@@ -2468,7 +2466,7 @@ onUnmounted(() => {
   padding-left: 0;
   font-size: 12.5px;
 }
-.detail-footer {
+.dialog-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2476,19 +2474,16 @@ onUnmounted(() => {
   flex-wrap: wrap;
   width: 100%;
 }
-.detail-footer-left,
-.detail-footer-right {
+.dialog-footer-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   flex-wrap: wrap;
-}
-.detail-footer-left .el-button,
-.detail-footer-right .el-button {
-  margin-left: 0;
-}
-.detail-footer-right {
   margin-left: auto;
+}
+.dialog-footer .el-button {
+  margin-left: 0;
 }
 .qa-card {
   position: relative;

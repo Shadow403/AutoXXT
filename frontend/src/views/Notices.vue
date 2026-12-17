@@ -525,27 +525,50 @@ onMounted(() => {
         </div>
       </div>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-        <el-button
-          v-if="selectedNotice && isExamNotice(selectedNotice) && selectedNotice.exam_state === 'ready'"
-          type="primary"
-          @click="openExam(selectedNotice)"
-        >
-          开始作答
-        </el-button>
-        <el-button
-          v-if="selectedNotice && isHomeworkNotice(selectedNotice) && selectedNotice.assignment_id"
-          type="primary"
-          @click="goAssignment(selectedNotice)"
-        >
-          查看作业
-        </el-button>
+        <div class="dialog-footer">
+          <el-button class="dialog-close-btn" @click="detailVisible = false">关闭</el-button>
+          <div class="dialog-footer-actions">
+            <el-button
+              v-if="selectedNotice && isExamNotice(selectedNotice) && selectedNotice.exam_state === 'ready'"
+              type="primary"
+              @click="openExam(selectedNotice)"
+            >
+              开始作答
+            </el-button>
+            <el-button
+              v-if="selectedNotice && isHomeworkNotice(selectedNotice) && selectedNotice.assignment_id"
+              type="primary"
+              @click="goAssignment(selectedNotice)"
+            >
+              查看作业
+            </el-button>
+          </div>
+        </div>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <style scoped>
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.dialog-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.dialog-footer .el-button {
+  margin-left: 0;
+}
 .filter-panel {
   padding: 18px 20px 6px;
 }
