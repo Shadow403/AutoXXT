@@ -213,8 +213,9 @@ function handleRowClick(notice) {
   openDetail(notice)
 }
 
-function noticeRowClass({ row }) {
-  return row.is_read ? 'clickable-row' : 'clickable-row notice-row-unread'
+function noticeRowStyle({ row }) {
+  // 使用行内样式的背景色，翻页/数据重排后随 row 对象稳定刷新
+  return row && !row.is_read ? { backgroundColor: 'rgba(129, 140, 248, 0.065)' } : {}
 }
 
 function attachmentCount(notice) {
@@ -324,7 +325,9 @@ onMounted(() => {
         v-else
         :data="pagedNotices"
         empty-text="暂无通知"
-        :row-class-name="noticeRowClass"
+        row-key="notice_id"
+        row-class-name="clickable-row"
+        :row-style="noticeRowStyle"
         class="content-fade"
         @row-click="handleRowClick"
       >
@@ -577,9 +580,6 @@ onMounted(() => {
 }
 :deep(.clickable-row) {
   cursor: pointer;
-}
-:deep(.notice-row-unread > td.el-table__cell) {
-  background: rgba(129, 140, 248, 0.045);
 }
 .course-cell {
   color: var(--el-text-color-regular);
