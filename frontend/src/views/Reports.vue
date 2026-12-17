@@ -36,6 +36,10 @@ const submissionPreviewError = ref('')
 const submissionPreviewUrl = ref('')
 const submissionPreviewKind = ref('') // pdf | image
 let submissionPreviewSeq = 0
+const documentsVisible = ref(false)
+const documentsLoading = ref(false)
+const documentsError = ref('')
+const documentsList = ref([])
 
 const DOCUMENT_PREVIEW_FORMATS = [
   'pdf', 'docx', 'txt', 'md', 'markdown', 'csv', 'json', 'html', 'htm', 'xlsx', 'pptx'
@@ -404,6 +408,102 @@ function goAssignment() {
   router.push({ path: '/', query: { assignment: String(id) } })
 }
 
+function documentBasename(path) {
+  return String(path || '').split(/[\\/]/).pop() || ''
+}
+
+function fileFormatTagType(format) {
+  const f = String(format || '').toLowerCase()
+  if (f === 'pdf') return 'danger'
+  if (f === 'docx' || f === 'doc') return 'success'
+  if (f === 'txt' || f === 'md' || f === 'markdown') return 'info'
+  return 'primary'
+}
+
+function buildDocumentList(details) {
+  const docs = []
+  for (const report of details) {
+    if (!report) continue
+    const common = {
+      reportId: report.report_id,
+      title: report.assignment_title || '未命名报告',
+      courseName: report.course_name || '',
+      createdAt: report.created_at
+    }
+    const seenNames = new Set()
+    const files = Array.isArray(report.submission_files) ? report.submission_files : []
+    files.forEach((file, index) => {
+      const format = String(file.format || '').toLowerCase()
+      const filename = file.filename || documentBasename(file.path) || `提交文件-${index + 1}`
+      seenNames.add(`${format}::${filename.toLowerCase()}`)
+      docs.push({
+        ...common,
+        key: `${report.report_id}:sub:${index}`,
+        format,
+        filename,
+        size: Number(file.size || 0),
+        sourceType: 'submission',
+        sourceLabel: '提交文件',
+        index
+      })
+    })
+    if (report.docx_path) {
+      const filename = documentBasename(report.docx_path)
+      const docxKey = `docx::${filename.toLowerCase()}`
+      if (filename && !seenNames.has(docxKey)) {
+        docs.push({
+          ...common,
+          key: `${report.report_id}:docx`,
+          format: 'docx',
+          filename,
+          size: 0,
+          sourceType: 'docx',
+          sourceLabel: '报告文档',
+          index: 0
+        })
+      }
+    }
+  }
+  docs.sort((a, b) => {
+    const ta = new Date(a.createdAt).getTime()
+    const tb = new Date(b.createdAt).getTime()
+    return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta)
+  })
+  return docs
+}
+
+async function openDocumentsDialog() {
+  documentsVisible.value = true
+  documentsLoading.value = true
+  documentsError.value = ''
+  try {
+    const details = await Promise.all(reports.value.map((r) => getReport(r.report_id)))
+    documentsList.value = buildDocumentList(details)
+  } catch (e) {
+    documentsError.value = '文档列表加载失败，请稍后重试'
+    documentsList.value = []
+  } finally {
+    documentsLoading.value = false
+  }
+}
+
+async function downloadDocument(doc) {
+  try {
+    const blob = doc.sourceType === 'docx'
+      ? await downloadReportDocx(doc.reportId)
+      : await downloadSubmissionFile(doc.reportId, doc.index)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = doc.filename || '生成文档'
+    a.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success(`已下载 ${doc.filename || '生成文档'}`)
+  } catch (e) {
+    /* 请求层已统一提示 */
+  }
+}
+
 async function loadFromQuery() {
   await loadReports()
   const reportId = String(route.query.report || '').trim()
@@ -446,10 +546,21 @@ onMounted(loadFromQuery)
         <div class="report-stat-value">{{ reportStats.courses }}</div>
         <div class="report-stat-sub">已产生报告的课程</div>
       </div>
-      <div class="report-stat-card">
+      <div
+        class="report-stat-card report-stat-card-clickable"
+        role="button"
+        tabindex="0"
+        title="点击查看全部生成文档"
+        @click="openDocumentsDialog"
+        @keydown.enter="openDocumentsDialog"
+        @keydown.space.prevent="openDocumentsDialog"
+      >
         <div class="report-stat-label">生成文档总数</div>
         <div class="report-stat-value">{{ reportStats.documentTotal }}</div>
-        <div class="report-stat-sub">{{ reportStats.documentFormats }}</div>
+        <div class="report-stat-sub report-stat-sub-docs">
+          <span>{{ reportStats.documentFormats }}</span>
+          <span class="report-stat-action">查看全部 →</span>
+        </div>
       </div>
       <div class="report-stat-card">
         <div class="report-stat-label">平均作答完成度</div>
@@ -935,6 +1046,79 @@ onMounted(loadFromQuery)
       </template>
     </el-dialog>
 
+    <el-dialog
+      v-model="documentsVisible"
+      width="980px"
+      align-center
+      class="documents-dialog"
+      :close-on-click-modal="true"
+    >
+      <template #header>
+        <div class="documents-dialog-head">
+          <div class="documents-dialog-title">生成文档总览</div>
+          <div class="documents-dialog-sub">
+            共 {{ documentsList.length }} 份文档 · {{ reportStats.documentFormats }}
+          </div>
+        </div>
+      </template>
+      <div v-loading="documentsLoading" class="documents-body">
+        <el-table
+          v-if="documentsList.length"
+          :data="documentsList"
+          row-key="key"
+          max-height="480"
+          class="documents-table"
+        >
+          <el-table-column label="所属报告" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }">
+              <div class="doc-report-title">{{ row.title }}</div>
+              <div class="doc-report-sub">
+                {{ row.courseName || '—' }} · {{ formatDateTime(row.createdAt) }}
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="类型" width="100">
+            <template #default="{ row }">
+              <el-tag size="small" :type="fileFormatTagType(row.format)" effect="plain">
+                {{ String(row.format || '').toUpperCase() }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="文件名" min-width="260" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="doc-file-name">{{ row.filename }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="大小" width="95">
+            <template #default="{ row }">
+              <span class="text-muted">{{ row.size ? formatSize(row.size) : '—' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="来源" width="100">
+            <template #default="{ row }">
+              <span class="text-muted">{{ row.sourceLabel }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="90" align="right">
+            <template #default="{ row }">
+              <el-button type="primary" link size="small" @click="downloadDocument(row)">下载</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-empty
+          v-else-if="!documentsLoading"
+          :description="documentsError || '暂无生成文档'"
+          :image-size="80"
+        />
+        <div v-else class="documents-loading-placeholder"></div>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button class="dialog-close-btn" @click="documentsVisible = false">关闭</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
     <FilePreviewDialog
       v-model="filePreviewVisible"
       :report-id="detail?.report_id || ''"
@@ -976,6 +1160,19 @@ onMounted(loadFromQuery)
   background: var(--el-bg-color);
   box-shadow: var(--app-card-shadow);
 }
+.report-stat-card-clickable {
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.report-stat-card-clickable:hover {
+  transform: translateY(-1px);
+  border-color: var(--el-color-primary-light-5);
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.14);
+}
+.report-stat-card-clickable:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
 .report-stat-label {
   font-size: 12px;
   font-weight: 600;
@@ -994,6 +1191,62 @@ onMounted(loadFromQuery)
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--el-text-color-secondary);
+}
+.report-stat-sub-docs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.report-stat-action {
+  flex-shrink: 0;
+  color: var(--brand-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.documents-dialog-head {
+  min-width: 0;
+  padding-right: 24px;
+}
+.documents-dialog-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+}
+.documents-dialog-sub {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.documents-body {
+  min-height: 220px;
+}
+.doc-report-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-report-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-file-name {
+  font-size: 12.5px;
+  color: var(--el-text-color-regular);
+}
+.documents-loading-placeholder {
+  height: 220px;
 }
 .filter-panel {
   padding: 18px 20px 6px;
