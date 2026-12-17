@@ -223,6 +223,13 @@ function isNonActionableStatus(status) {
 const isTaskActive = computed(() =>
   ['pending', 'running', 'submitting'].includes(currentTask.value?.status)
 )
+// 只有当前任务处于完成/已提交/已通过状态且不在审核操作中时，才展示报告入口；
+// 驳回重新作答期间旧的 report_id 可能残留，必须隐藏「本次作答报告已生成」等入口。
+const hasReport = computed(() => {
+  const task = currentTask.value
+  if (!task?.report_id || reviewing.value) return false
+  return ['done', 'submitted', 'approved'].includes(task.status)
+})
 
 // 实时进度（优先后端 progress 字段，兜底按答题数计算）
 const progressInfo = computed(() => {
@@ -1312,7 +1319,7 @@ onUnmounted(() => {
                 <div class="side-note-text">{{ currentTask.submission_requirement }}</div>
               </div>
               <el-button
-                v-if="currentTask.report_id"
+                v-if="hasReport"
                 class="side-report-link"
                 type="primary"
                 link
@@ -1748,7 +1755,7 @@ onUnmounted(() => {
                     </div>
                   </div>
                 </article>
-                <div v-if="currentTask?.report_id" class="qa-report-entry">
+                <div v-if="hasReport" class="qa-report-entry">
                   <div class="qa-report-entry-text">
                     <div class="qa-report-entry-title">本次作答报告已生成</div>
                     <div class="qa-report-entry-sub">可查看完整作答内容、AI 思考过程与提交文件</div>
@@ -1781,7 +1788,7 @@ onUnmounted(() => {
           <el-button class="dialog-close-btn" @click="detailVisible = false">关闭</el-button>
           <div class="dialog-footer-actions">
             <el-button
-              v-if="currentTask?.report_id"
+              v-if="hasReport"
               type="primary"
               plain
               @click="goReport"
