@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listNotices, markNoticeRead } from '@/api/notice'
@@ -168,7 +168,18 @@ async function markRead(notice) {
     await markNoticeRead(notice.notice_id)
   } catch (e) {
     notice.is_read = false
+  } finally {
+    clearTableHover()
   }
+}
+
+function clearTableHover() {
+  // Element Plus 在弹窗打开/关闭时可能残留 hover-row 状态，导致已读行仍显示为高亮选中样式
+  nextTick(() => {
+    document
+      .querySelectorAll('.page-shell .el-table__body tr.hover-row')
+      .forEach((tr) => tr.classList.remove('hover-row'))
+  })
 }
 
 function openDetail(notice) {
@@ -450,6 +461,7 @@ onMounted(() => {
       align-center
       class="notice-detail-dialog"
       :close-on-click-modal="true"
+      @closed="clearTableHover"
     >
       <template #header>
         <div v-if="selectedNotice" class="notice-detail-head">
