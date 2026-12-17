@@ -7,7 +7,6 @@ import {
   generateStudentPrompt,
   syncStudentFromChaoxing
 } from '@/api/student'
-import RefreshControls from '@/components/RefreshControls.vue'
 
 const fields = [
   'name',
@@ -169,9 +168,6 @@ onMounted(load)
         <div class="page-hero-sub">
           录入真实的个人档案与表达习惯，生成 AI 人格提示词，让每次作答都更像「你本人」。
         </div>
-      </div>
-      <div class="page-actions">
-        <RefreshControls :on-refresh="load" />
       </div>
     </div>
 
