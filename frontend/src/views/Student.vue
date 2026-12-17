@@ -73,6 +73,16 @@ function answerDetailHint() {
   }[normalizeAnswerDetail(answerDetail.value)]
 }
 
+function answerDetailExample() {
+  return {
+    1: '印象最深的是大一的高数课，它让我学会了主动思考和及时复盘。',
+    2: '印象最深的是大一的高数课。老师习惯先讲思路再推导公式，我慢慢养成课前预习、课后整理错题的习惯，期末成绩提高了不少。',
+    3: '印象最深的是大一的高数课。刚开学时我习惯照抄板书、考前刷题，但第一次月考并不理想。后来我开始课前预习，课后按题型整理错题，也常和同学讨论，逐渐跟上了课堂节奏，期末成绩明显提升，也让我更重视主动思考和及时复盘。',
+    4: '印象最深的是大一的高数课。刚开学时我习惯照抄板书、考前刷题，但第一次月考成绩并不理想。后来我试着课前预习，把没看懂的地方标出来；上课重点听这些内容；课后按题型整理错题，写清错误原因和正确思路。遇到卡住的问题，我会先自己推导，再和室友讨论或请教老师。坚持半个学期后，我逐渐跟上了课堂节奏，期末成绩也比第一次月考提高了不少。这让我明白，大学学习更需要主动思考和及时复盘。',
+    5: '印象最深的是大一上学期的高数课。刚入学时我仍沿用高中的学习方式：上课忙着抄板书，课后靠刷题，不会的题就跳过，结果第一次月考成绩并不理想，一度有些焦虑。后来我注意到老师讲新内容时总会先解释思路，再逐步推导公式，于是尝试改变：课前花二十分钟预习，把看不懂的定义和例题做上标记；上课重点听自己标记的地方；课后按章节整理错题，写清错误原因和正确思路；遇到反复卡住的问题，先自己完整推导一遍，再和室友讨论或去办公室请教老师。这样坚持了半个学期，我逐渐能跟上课堂节奏，期末成绩比第一次月考提高了不少。更重要的是，我学会了先理解再记忆、遇到问题及时复盘，这为后续学习专业课打下了基础。'
+  }[normalizeAnswerDetail(answerDetail.value)] || ''
+}
+
 const displayName = computed(() => String(form.name || '').trim() || '未填写姓名')
 const avatarInitial = computed(() => String(form.name || '').trim().slice(0, 1) || '我')
 const promptLength = computed(() => String(form.prompt || '').length)
@@ -438,6 +448,17 @@ onMounted(load)
               当前「{{ answerDetailLabel() }}」
             </div>
             <div class="detail-hint-text">{{ answerDetailHint() }}</div>
+          </div>
+          <div class="detail-example">
+            <div class="detail-example-top">
+              <span class="detail-example-tag">示例回答</span>
+              <span class="detail-example-question">
+                题目：请谈谈你大学期间印象最深的一次课程学习经历。
+              </span>
+            </div>
+            <div class="detail-example-answer">
+              <span class="detail-example-prefix">答：</span>{{ answerDetailExample() }}
+            </div>
           </div>
           <div class="detail-footnote">
             <el-icon><InfoFilled /></el-icon>
@@ -891,6 +912,48 @@ onMounted(load)
   font-size: 12.5px;
   line-height: 1.75;
   color: var(--el-text-color-secondary);
+}
+.detail-example {
+  margin-top: 11px;
+  padding: 11px 13px 12px;
+  border-radius: 11px;
+  border: 1px dashed var(--el-border-color);
+  background: var(--el-bg-color);
+}
+.detail-example-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.detail-example-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--el-color-primary-light-9);
+  color: var(--brand-primary);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.detail-example-question {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--el-text-color-secondary);
+}
+.detail-example-answer {
+  padding-left: 10px;
+  border-left: 2px solid var(--el-color-primary-light-5);
+  font-size: 12.5px;
+  line-height: 1.82;
+  color: var(--el-text-color-regular);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.detail-example-prefix {
+  color: var(--brand-primary);
+  font-weight: 600;
 }
 .detail-footnote {
   display: flex;
