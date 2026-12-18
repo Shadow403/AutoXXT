@@ -30,6 +30,11 @@ const fields = [
 ]
 
 const form = reactive(Object.fromEntries(fields.map((f) => [f, ''])))
+const genderOptions = computed(() => {
+  const base = ['男', '女', '其他']
+  const current = String(form.gender || '').trim()
+  return current && !base.includes(current) ? [current, ...base] : base
+})
 const loading = ref(false)
 const saving = ref(false)
 const generating = ref(false)
@@ -278,7 +283,19 @@ onMounted(load)
             </el-col>
             <el-col :xs="24" :sm="12" :md="8">
               <el-form-item label="性别">
-                <el-input v-model="form.gender" placeholder="选填" />
+                <el-select
+                  v-model="form.gender"
+                  placeholder="选填"
+                  clearable
+                  class="gender-select"
+                >
+                  <el-option
+                    v-for="opt in genderOptions"
+                    :key="opt"
+                    :label="opt"
+                    :value="opt"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :xs="24" :sm="12" :md="8">
@@ -746,6 +763,9 @@ onMounted(load)
   font-weight: 500;
   line-height: 1.5;
   color: var(--el-text-color-regular);
+}
+.gender-select {
+  width: 100%;
 }
 :deep(.el-input__wrapper),
 :deep(.el-textarea__inner) {
