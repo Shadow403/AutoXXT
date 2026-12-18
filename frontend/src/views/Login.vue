@@ -26,19 +26,23 @@ const switchingToken = ref('')
 async function finishLogin(res, fallbackNickname = '') {
   clearTimers()
   userStore.setToken(res.token)
-  userStore.profile = null
-  try {
-    await userStore.fetchProfile()
-  } catch (e) {
-    userStore.profile = {
-      uid: res.uid || '',
-      nickname: res.nickname || fallbackNickname || '学习通用户',
-      school: res.school || '',
-      avatar: res.avatar || '',
-      token: res.token
-    }
+  userStore.profile = {
+    uid: res.uid || '',
+    nickname: res.nickname || fallbackNickname || '学习通用户',
+    school: res.school || '',
+    avatar: res.avatar || '',
+    token: res.token
   }
   userStore.rememberCurrentAccount()
+  if (!res.school && !res.avatar) {
+    // 扫码登录只返回 UID/昵称，资料与头像后台补齐，不阻塞进入工作台
+    userStore.fetchProfile()
+      .then(() => userStore.rememberCurrentAccount())
+      .catch(() => {})
+  } else {
+    // 头像异步加载，不阻塞进入工作台
+    userStore.loadAvatar()
+  }
   ElMessage.success(`欢迎，${userStore.profile?.nickname || fallbackNickname || ''}`)
   router.push('/')
 }
@@ -94,6 +98,15 @@ function clearTimers() {
   expireTimer = null
 }
 
+function onTabChange(name) {
+  if (name === 'qr') {
+    if (!qrImage.value) initQr()
+    else if (!qrExpired.value && qrSession.value) startPolling()
+  } else {
+    stopPolling()
+  }
+}
+
 // ---- 密码登录 ----
 const pwdForm = reactive({ username: '', password: '' })
 const pwdLoading = ref(false)
@@ -120,20 +133,19 @@ async function onHistoryLogin(account) {
   switchingToken.value = account.token
   try {
     const res = await restoreLogin(account.token)
-    userStore.setToken(res.token || account.token)
-    userStore.profile = null
-    try {
-      await userStore.fetchProfile()
-    } catch (e) {
-      userStore.profile = {
-        uid: res.uid || account.uid,
-        nickname: res.nickname || account.nickname,
-        school: res.school || account.school || '',
-        avatar: res.avatar || account.avatar || '',
-        token: res.token || account.token
-      }
+    const token = res.token || account.token
+    userStore.setToken(token)
+    // restoreLogin 已校验并返回最新资料，直接使用，不再重复请求 profile
+    userStore.profile = {
+      uid: res.uid || account.uid,
+      nickname: res.nickname || account.nickname || '学习通用户',
+      school: res.school || account.school || '',
+      avatar: res.avatar || account.avatar || '',
+      token
     }
     userStore.rememberCurrentAccount()
+    // 头像异步加载，不阻塞页面跳转
+    userStore.loadAvatar()
     ElMessage.success(`欢迎回来，${userStore.profile?.nickname || account.nickname || ''}`)
     clearTimers()
     router.push('/')
@@ -155,7 +167,7 @@ function onRemoveHistory(account) {
   ElMessage.success(`已从本浏览器移除「${account.nickname || '学习通账号'}」`)
 }
 
-initQr()
+if (activeTab.value === 'qr') initQr()
 onUnmounted(clearTimers)
 </script>
 
@@ -211,7 +223,7 @@ onUnmounted(clearTimers)
           <p>使用学习通扫码登录、密码登录，或直接切换已登录账号</p>
         </div>
 
-        <el-tabs v-model="activeTab" stretch>
+        <el-tabs v-model="activeTab" stretch @tab-change="onTabChange">
           <el-tab-pane label="扫码登录" name="qr">
             <div class="qr-wrap">
               <div v-if="qrImage" class="qr-box" :class="{ expired: qrExpired }">

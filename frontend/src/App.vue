@@ -18,8 +18,16 @@ const serverStatus = ref(null)
 const serverOnline = ref(true)
 let serverStatusTimer = null
 const routeLoading = ref(false)
-const bootReady = ref(false)
-const bootDone = ref(false)
+function hasBootBeenShown() {
+  try {
+    return sessionStorage.getItem('xxt_boot_shown') === '1'
+  } catch (e) {
+    return false
+  }
+}
+const bootSeen = hasBootBeenShown()
+const bootReady = ref(bootSeen)
+const bootDone = ref(bootSeen)
 let routeProgressTimer = null
 let bootReadyTimer = null
 let bootDoneTimer = null
@@ -109,28 +117,37 @@ async function onUserCommand(command) {
   }
 }
 
-onMounted(() => {
-  themeStore.init()
-  brandingStore.load()
-  refreshServerStatus()
-  serverStatusTimer = setInterval(refreshServerStatus, 30000)
-    if (userStore.token) {
+  onMounted(() => {
+    themeStore.init()
+    brandingStore.load()
+    refreshServerStatus()
+    serverStatusTimer = setInterval(refreshServerStatus, 30000)
+    if (userStore.token && !userStore.profile) {
       userStore.fetchProfile()
         .then(() => userStore.rememberCurrentAccount())
         .catch(() => {
           /* 网络异常时保留默认昵称 */
         })
+    } else if (userStore.token) {
+      userStore.loadAvatar()
     }
-    const reduceMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    bootReadyTimer = setTimeout(() => {
-      bootReady.value = true
-    }, reduceMotion ? 60 : 460)
-    bootDoneTimer = setTimeout(() => {
-      bootDone.value = true
-    }, reduceMotion ? 180 : 1080)
+    if (!bootSeen) {
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      bootReadyTimer = setTimeout(() => {
+        bootReady.value = true
+        try {
+          sessionStorage.setItem('xxt_boot_shown', '1')
+        } catch (e) {
+          /* ignore */
+        }
+      }, reduceMotion ? 60 : 460)
+      bootDoneTimer = setTimeout(() => {
+        bootDone.value = true
+      }, reduceMotion ? 180 : 1080)
+    }
   })
   
   onBeforeUnmount(() => {

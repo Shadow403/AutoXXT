@@ -1,6 +1,7 @@
 """认证接口：二维码登录 / 密码登录 / 个人信息。"""
 from __future__ import annotations
 
+import time
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -21,6 +22,9 @@ from app.models.schemas import (
 from app.services.session import build_client, session_manager
 
 router = APIRouter()
+
+# 近期已向学习通校验过资料的会话，切换账号时可直接复用校验结果，避免每次切换都远程往返
+_RESTORE_VERIFY_TTL_SECONDS = 600
 
 
 async def _close(client: Any) -> None:
@@ -106,13 +110,13 @@ async def password_login(req: PasswordLoginRequest) -> LoginResult:
     )
     school = str(profile.get("school") or "").strip()
     avatar = str(profile.get("avatar") or "").strip()
-    if school or avatar:
-        sd = session_manager.get(session_id) or {}
-        if school:
-            sd["school"] = school
-        if avatar:
-            sd["avatar"] = avatar
-        session_manager.store.save(session_id, sd)
+    sd = session_manager.get(session_id) or {}
+    if school:
+        sd["school"] = school
+    if avatar:
+        sd["avatar"] = avatar
+    sd["profile_verified_at"] = time.time()
+    session_manager.store.save(session_id, sd)
     return LoginResult(
         token=session_id,
         uid=profile.get("uid", ""),
@@ -131,22 +135,38 @@ async def restore_login(req: RestoreLoginRequest) -> LoginResult:
     data = session_manager.get(token)
     if not data or not data.get("confirmed"):
         raise HTTPException(status_code=401, detail="登录凭证不存在或已过期，请重新登录")
-    client = build_client(data)
-    try:
-        try:
-            fresh = await client.get_profile()
-        except Exception as exc:  # noqa: BLE001
-            raise HTTPException(status_code=401, detail="学习通登录凭证已过期，请重新登录") from exc
-    finally:
-        await _close(client)
     old_nickname = str(data.get("nickname") or "").strip()
+    verified_at = float(data.get("profile_verified_at") or 0)
+    cache_fresh = (
+        verified_at > 0
+        and time.time() - verified_at < _RESTORE_VERIFY_TTL_SECONDS
+        and bool(data.get("uid"))
+        and old_nickname not in {"", "学习通用户"}
+    )
+    if cache_fresh:
+        fresh = {
+            "uid": data.get("uid"),
+            "nickname": data.get("nickname"),
+            "school": data.get("school"),
+            "avatar": data.get("avatar"),
+        }
+    else:
+        client = build_client(data)
+        try:
+            try:
+                fresh = await client.get_profile()
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(status_code=401, detail="学习通登录凭证已过期，请重新登录") from exc
+        finally:
+            await _close(client)
+        data["profile_verified_at"] = time.time()
     nickname = str(fresh.get("nickname") or "").strip()
     school = str(fresh.get("school") or "").strip()
     avatar = str(fresh.get("avatar") or data.get("avatar") or "").strip()
     uid = str(fresh.get("uid") or data.get("uid") or "").strip()
     # 真实学习通 Cookie 失效时页面会回到登录页：无昵称/无学校，只剩 UID cookie；
     # 若原会话有真实昵称而现在只剩默认“学习通用户”，判定凭证过期（不删除历史记录由前端处理）。
-    client_name = client.__class__.__name__
+    client_name = "cached" if cache_fresh else client.__class__.__name__
     if (
         client_name != "MockChaoxingClient"
         and nickname in {"", "学习通用户"}
@@ -194,7 +214,8 @@ async def profile(token: str = Depends(require_confirmed)) -> Profile:
         data["uid"] = uid
         data["school"] = school
         data["avatar"] = avatar
-        session_manager.store.save(token, data)
+    data["profile_verified_at"] = time.time()
+    session_manager.store.save(token, data)
     return Profile(
         uid=uid,
         nickname=nickname or "学习通用户",

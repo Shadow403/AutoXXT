@@ -109,19 +109,16 @@ export const useUserStore = defineStore('user', {
     async switchAccount(token) {
       const res = await restoreLogin(token)
       this.setToken(res.token || token)
-      this.profile = null
-      try {
-        await this.fetchProfile()
-      } catch (e) {
-        this.profile = {
-          uid: res.uid || '',
-          nickname: res.nickname || '学习通用户',
-          school: res.school || '',
-          avatar: res.avatar || '',
-          token: res.token || token
-        }
+      // restoreLogin 已校验并返回账号资料，无需再次请求 profile 阻塞切换
+      this.profile = {
+        uid: res.uid || '',
+        nickname: res.nickname || '学习通用户',
+        school: res.school || '',
+        avatar: res.avatar || '',
+        token: res.token || token
       }
       this.rememberCurrentAccount()
+      this.loadAvatar()
       return this.profile
     }
   }
