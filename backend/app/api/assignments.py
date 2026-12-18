@@ -111,13 +111,27 @@ async def list_assignments(
         data = session_manager.get(token) or {}
         client = build_client(data)
         notices_payload: list[dict[str, Any]] | None = None
+        known_deadlines: dict[str, str] = {}
+        try:
+            prev_store = assignments_store.for_user(uid)
+            for prev_key in prev_store.keys():
+                prev = prev_store.load(prev_key) or {}
+                deadline = str(prev.get("deadline") or "").strip()
+                prev_aid = str(prev.get("assignment_id") or prev_key)
+                if deadline and prev_aid:
+                    known_deadlines[prev_aid] = deadline
+        except Exception:  # noqa: BLE001
+            known_deadlines = {}
         try:
             assignments = await client.list_assignments()
             # 列表里已截止的作业不显示倒计时，需从详情页补全截止时间，供前端显示「已截止」
             resolve_deadlines = getattr(client, "resolve_missing_deadlines", None)
             if callable(resolve_deadlines):
                 try:
-                    await resolve_deadlines(assignments)
+                    try:
+                        await resolve_deadlines(assignments, known_deadlines=known_deadlines)
+                    except TypeError:
+                        await resolve_deadlines(assignments)
                 except Exception as exc:  # noqa: BLE001
                     from app.utils.logger import logger
 

@@ -24,6 +24,12 @@ from app.core.settings import get_settings
 from app.core.storage import assignments_store, normalize_owner_uid, reports_store, tasks_store
 from app.models.schemas import Assignment, Question, TaskStatus, WorkAttachment
 from app.services.notice_processor import extract_text_from_bytes
+from app.services.outbound_throttle import (
+    ai_request_key,
+    ai_throttle,
+    parse_retry_after,
+    retry_delay_seconds,
+)
 from app.services.report_gen import generate_report
 from app.services.session import build_client, session_manager
 from app.services.student_profile import (
@@ -274,22 +280,66 @@ class OpenAICompatibleProvider(AIProvider):
             payload["tool_choice"] = "auto"
         if response_format:
             payload["response_format"] = response_format
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            resp = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers=self._headers(),
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-        message = data["choices"][0]["message"]
-        record_ai_usage(
-            data.get("usage"),
-            model=self.model,
-            prompt_text=json.dumps(messages, ensure_ascii=False),
-            completion_text=str(message.get("content") or ""),
-        )
-        return message
+        settings = get_settings()
+        attempts = max(1, int(settings.ai_max_retries))
+        slot_key = ai_request_key(self.base_url)
+        last_error: Exception | None = None
+        for attempt in range(attempts):
+            try:
+                async with ai_throttle.slot(slot_key):
+                    async with httpx.AsyncClient(timeout=self.timeout) as client:
+                        resp = await client.post(
+                            f"{self.base_url}/chat/completions",
+                            headers=self._headers(),
+                            json=payload,
+                        )
+                status = resp.status_code
+                if status in {408, 425, 429, 500, 502, 503, 504} and attempt < attempts - 1:
+                    delay = retry_delay_seconds(
+                        attempt,
+                        settings.ai_retry_base_delay_seconds,
+                        settings.ai_retry_max_delay_seconds,
+                        parse_retry_after(resp),
+                    )
+                    logger.warning(
+                        "AI 接口返回 HTTP {}，{:.1f}s 后重试（{}/{}）",
+                        status,
+                        delay,
+                        attempt + 1,
+                        attempts - 1,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                message = data["choices"][0]["message"]
+                record_ai_usage(
+                    data.get("usage"),
+                    model=self.model,
+                    prompt_text=json.dumps(messages, ensure_ascii=False),
+                    completion_text=str(message.get("content") or ""),
+                )
+                return message
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = exc
+                if attempt >= attempts - 1:
+                    raise
+                delay = retry_delay_seconds(
+                    attempt,
+                    settings.ai_retry_base_delay_seconds,
+                    settings.ai_retry_max_delay_seconds,
+                )
+                logger.warning(
+                    "AI 请求网络异常（{}），{:.1f}s 后重试（{}/{}）",
+                    type(exc).__name__,
+                    delay,
+                    attempt + 1,
+                    attempts - 1,
+                )
+                await asyncio.sleep(delay)
+        if last_error is not None:  # pragma: no cover
+            raise last_error
+        raise RuntimeError("AI 请求失败")  # pragma: no cover
 
     async def chat_with_tools(
         self,
@@ -459,49 +509,50 @@ class OpenAICompatibleProvider(AIProvider):
         usage_data: dict[str, Any] | None = None
         last_emit = 0.0
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                async with client.stream(
-                    "POST",
-                    f"{self.base_url}/chat/completions",
-                    headers=self._headers(),
-                    json=payload,
-                ) as resp:
-                    resp.raise_for_status()
-                    async for line in resp.aiter_lines():
-                        if not line or not line.startswith("data:"):
-                            continue
-                        chunk = line[5:].strip()
-                        if not chunk or chunk == "[DONE]":
-                            if chunk == "[DONE]":
-                                break
-                            continue
-                        try:
-                            data = json.loads(chunk)
-                        except Exception:  # noqa: BLE001
-                            continue
-                        if isinstance(data.get("usage"), dict):
-                            usage_data = data["usage"]
-                        choices = data.get("choices") or []
-                        if not choices:
-                            continue
-                        delta = choices[0].get("delta") or {}
-                        rc = str(delta.get("reasoning_content") or "")
-                        if rc:
-                            raw_reasoning += rc
-                        content = str(delta.get("content") or "")
-                        if content:
-                            raw += content
-                        if callable(on_update) and (rc or content):
-                            now = time.monotonic()
-                            if now - last_emit >= 0.06:
-                                last_emit = now
-                                thinking, answer_preview, reason_preview = _parse_tagged_response(raw)
-                                if raw_reasoning:
-                                    thinking = (
-                                        raw_reasoning
-                                        + ("\n" + thinking if thinking else "")
-                                    ).strip()
-                                on_update(thinking, answer_preview, reason_preview)
+            async with ai_throttle.slot(ai_request_key(self.base_url)):
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    async with client.stream(
+                        "POST",
+                        f"{self.base_url}/chat/completions",
+                        headers=self._headers(),
+                        json=payload,
+                    ) as resp:
+                        resp.raise_for_status()
+                        async for line in resp.aiter_lines():
+                            if not line or not line.startswith("data:"):
+                                continue
+                            chunk = line[5:].strip()
+                            if not chunk or chunk == "[DONE]":
+                                if chunk == "[DONE]":
+                                    break
+                                continue
+                            try:
+                                data = json.loads(chunk)
+                            except Exception:  # noqa: BLE001
+                                continue
+                            if isinstance(data.get("usage"), dict):
+                                usage_data = data["usage"]
+                            choices = data.get("choices") or []
+                            if not choices:
+                                continue
+                            delta = choices[0].get("delta") or {}
+                            rc = str(delta.get("reasoning_content") or "")
+                            if rc:
+                                raw_reasoning += rc
+                            content = str(delta.get("content") or "")
+                            if content:
+                                raw += content
+                            if callable(on_update) and (rc or content):
+                                now = time.monotonic()
+                                if now - last_emit >= 0.06:
+                                    last_emit = now
+                                    thinking, answer_preview, reason_preview = _parse_tagged_response(raw)
+                                    if raw_reasoning:
+                                        thinking = (
+                                            raw_reasoning
+                                            + ("\n" + thinking if thinking else "")
+                                        ).strip()
+                                    on_update(thinking, answer_preview, reason_preview)
         except Exception as exc:  # noqa: BLE001
             logger.warning("AI 流式作答失败，回退非流式：{}", exc)
             text, conf = await self.answer(question, context, material)

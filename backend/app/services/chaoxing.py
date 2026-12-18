@@ -44,6 +44,7 @@ from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 
 from app.core.settings import get_settings
+from app.services.outbound_throttle import ThrottledTransport, chaoxing_throttle
 from app.models.schemas import (
     Assignment,
     Course,
@@ -184,8 +185,16 @@ def extract_avatar_url(html: str, uid: str = "") -> str:
 class ChaoxingClient(ChaoxingClientBase):
     """真实学习通客户端（基于 httpx）。"""
 
-    def __init__(self) -> None:
+    def __init__(self, throttle_key: str = "anonymous") -> None:
+        settings = get_settings()
+        transport = ThrottledTransport(
+            httpx.AsyncHTTPTransport(retries=1),
+            chaoxing_throttle,
+            throttle_key,
+            max_retries=settings.chaoxing_retry_max_attempts,
+        )
         self._client = httpx.AsyncClient(
+            transport=transport,
             headers={
                 "User-Agent": _UA,
                 "Referer": "https://i.chaoxing.com",
@@ -423,21 +432,35 @@ class ChaoxingClient(ChaoxingClientBase):
             assignments = [a for a in assignments if a.course_id == course.course_id]
         return assignments
 
-    async def resolve_missing_deadlines(self, assignments: list[Assignment]) -> None:
+    async def resolve_missing_deadlines(
+        self,
+        assignments: list[Assignment],
+        known_deadlines: dict[str, str] | None = None,
+    ) -> None:
         """为缺少截止时间的未提交/待重做作业，从作业详情页的「作答时间」补全截止时间。
 
         学习通 all-task 列表只对仍有剩余时间的作业显示截止倒计时；已截止的作业
         不显示时间，必须读取详情页/预览页的「作答时间」才能判断是否已被截止。
         """
+        known = known_deadlines or {}
         targets = [
             a for a in assignments
             if not str(a.deadline or "").strip()
             and a.status in {"未提交", "待重做"}
             and str(a.url or "").startswith("http")
         ]
+        # 先复用历史已解析的截止时间，避免每次刷新都重复请求几十个作业详情页
+        unresolved: list[Assignment] = []
+        for assignment in targets:
+            cached_deadline = str(known.get(str(assignment.assignment_id)) or "").strip()
+            if cached_deadline:
+                assignment.deadline = cached_deadline
+            else:
+                unresolved.append(assignment)
+        targets = unresolved
         if not targets:
             return
-        semaphore = asyncio.Semaphore(5)
+        semaphore = asyncio.Semaphore(max(2, int(get_settings().chaoxing_max_concurrency)))
 
         async def fill(assignment: Assignment) -> None:
             async with semaphore:

@@ -104,7 +104,8 @@ def build_client(session_data: dict[str, Any] | None) -> ChaoxingClientBase:
     settings = get_settings()
     if settings.chaoxing_mock:
         return MockChaoxingClient()
-    client = ChaoxingClient()
+    throttle_key = str((session_data or {}).get("uid") or "anonymous").strip() or "anonymous"
+    client = ChaoxingClient(throttle_key=throttle_key)
     if session_data:
         import_cookies(client._client, session_data.get("cookies", []))
     return client

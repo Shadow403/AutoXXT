@@ -69,6 +69,23 @@ class Settings(BaseSettings):
     # 每题作答完成后，保留最终思考/解析内容展示的停顿秒数，再切换到下一题
     question_review_pause_seconds: float = 2.0
 
+    # ---- 出站请求保护（防学习通风控 / AI 限流）----
+    # 学习通：单账号最多同时 2 个请求，相邻请求起始至少间隔 0.30s，随机抖动 0~0.15s；
+    # 多账号共享全局并发上限，避免同一服务器出口瞬时打满。
+    chaoxing_max_concurrency: int = 2
+    chaoxing_global_max_concurrency: int = 8
+    chaoxing_min_interval_seconds: float = 0.30
+    chaoxing_jitter_seconds: float = 0.15
+    # GET/HEAD 遇到 429/5xx 的重试次数（POST 提交不自动重试，避免重复提交）
+    chaoxing_retry_max_attempts: int = 2
+    # AI：多个用户共用同一 API 服务时的全局并发上限（也是每个提供方 key 的并发上限）
+    ai_max_concurrency: int = 3
+    ai_min_interval_seconds: float = 0.15
+    ai_jitter_seconds: float = 0.20
+    ai_max_retries: int = 3
+    ai_retry_base_delay_seconds: float = 1.0
+    ai_retry_max_delay_seconds: float = 20.0
+
     # ---- 自动提交（默认关闭，需用户审核） ----
     auto_submit_default: bool = False
 
