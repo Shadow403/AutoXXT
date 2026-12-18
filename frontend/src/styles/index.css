@@ -269,37 +269,87 @@ body,
   font-size: 12.5px;
 }
 
-/* ===================== 骨架屏与加载过渡 ===================== */
+/* ===================== Aurora 加载系统：骨架屏 / 过渡 ===================== */
 .skeleton-block {
   position: relative;
   overflow: hidden;
-  border-radius: 8px;
-  background: var(--el-fill-color-light);
+  isolation: isolate;
+  border-radius: 10px;
+  background: linear-gradient(
+    135deg,
+    var(--el-fill-color-light) 0%,
+    var(--el-fill-color) 52%,
+    var(--el-fill-color-light) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.06);
+}
+.skeleton-block::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transform: translateX(-125%);
+  will-change: transform;
+  background: linear-gradient(
+    102deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.5) 42%,
+    rgba(224, 231, 255, 0.42) 50%,
+    rgba(207, 250, 254, 0.28) 58%,
+    transparent 84%
+  );
+  animation: aurora-skeleton-sweep 1.9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 .skeleton-block::after {
   content: '';
   position: absolute;
   inset: 0;
-  transform: translateX(-100%);
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
   background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.42) 50%,
-    transparent 100%
+    118deg,
+    rgba(99, 102, 241, 0.07),
+    transparent 36%,
+    transparent 64%,
+    rgba(34, 211, 238, 0.06)
   );
-  animation: skeleton-shine 1.3s ease-in-out infinite;
+}
+html.dark .skeleton-block {
+  background: linear-gradient(
+    135deg,
+    rgba(148, 163, 184, 0.1) 0%,
+    rgba(99, 102, 241, 0.075) 50%,
+    rgba(34, 211, 238, 0.045) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+}
+html.dark .skeleton-block::before {
+  background: linear-gradient(
+    102deg,
+    transparent 16%,
+    rgba(199, 210, 254, 0.12) 42%,
+    rgba(165, 243, 252, 0.11) 52%,
+    rgba(129, 140, 248, 0.1) 60%,
+    transparent 84%
+  );
 }
 html.dark .skeleton-block::after {
   background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.06) 50%,
-    transparent 100%
+    118deg,
+    rgba(129, 140, 248, 0.09),
+    transparent 38%,
+    transparent 64%,
+    rgba(34, 211, 238, 0.06)
   );
 }
-@keyframes skeleton-shine {
+@keyframes aurora-skeleton-sweep {
+  0% {
+    transform: translateX(-125%);
+  }
+  58%,
   100% {
-    transform: translateX(100%);
+    transform: translateX(125%);
   }
 }
 .sk-line {
@@ -310,7 +360,7 @@ html.dark .skeleton-block::after {
   height: 28px;
 }
 .table-skeleton {
-  padding: 8px 20px 18px;
+  padding: 10px 20px 18px;
 }
 .skeleton-row {
   display: flex;
@@ -318,7 +368,16 @@ html.dark .skeleton-block::after {
   gap: 16px;
   padding: 13px 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
+  animation: skeleton-row-enter 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.skeleton-row:nth-child(1) { animation-delay: 0.02s; }
+.skeleton-row:nth-child(2) { animation-delay: 0.055s; }
+.skeleton-row:nth-child(3) { animation-delay: 0.09s; }
+.skeleton-row:nth-child(4) { animation-delay: 0.125s; }
+.skeleton-row:nth-child(5) { animation-delay: 0.16s; }
+.skeleton-row:nth-child(6) { animation-delay: 0.195s; }
+.skeleton-row:nth-child(7) { animation-delay: 0.23s; }
+.skeleton-row:nth-child(8) { animation-delay: 0.265s; }
 .skeleton-row:last-child {
   border-bottom: none;
 }
@@ -326,25 +385,125 @@ html.dark .skeleton-block::after {
   height: 13px;
   flex-shrink: 0;
 }
+@keyframes skeleton-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .content-fade {
-  animation: content-fade-in 0.22s ease;
+  animation: content-fade-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes content-fade-in {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(8px);
+    filter: blur(3px);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* 页面切换：轻量上浮淡入 / 退场，避免生硬闪切 */
+.page-swap-enter-active {
+  transition:
+    opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.page-swap-leave-active {
+  transition:
+    opacity 0.14s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.14s cubic-bezier(0.4, 0, 1, 1);
+  will-change: opacity, transform;
+}
+.page-swap-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.page-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Element Plus 遮罩加载：极光光锥环 + 毛玻璃遮罩 */
+.el-loading-mask {
+  background-color: var(--el-bg-color);
+  backdrop-filter: blur(10px) saturate(1.12);
+  -webkit-backdrop-filter: blur(10px) saturate(1.12);
+  transition: opacity 0.24s ease;
+}
+@supports (background: color-mix(in srgb, white 50%, transparent)) {
+  .el-loading-mask {
+    background-color: color-mix(in srgb, var(--el-bg-color) 72%, transparent);
+  }
+}
+.el-loading-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: auto;
+  margin-top: 0;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+}
+.el-loading-spinner .circular {
+  display: none;
+}
+.el-loading-spinner::before {
+  content: '';
+  display: block;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(99, 102, 241, 0.06) 0deg,
+    rgba(99, 102, 241, 0.22) 90deg,
+    #6366f1 220deg,
+    #8b5cf6 280deg,
+    #22d3ee 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+  animation: aurora-spin 0.9s linear infinite;
+  filter: drop-shadow(0 0 7px rgba(99, 102, 241, 0.35));
+}
+.el-loading-spinner .el-loading-text {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: var(--el-text-color-secondary);
+}
+.el-icon.is-loading {
+  color: var(--brand-primary);
+  animation: aurora-spin 0.9s linear infinite;
+}
+@keyframes aurora-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-block::after {
-    animation: none;
-  }
-  .content-fade {
-    animation: none;
+  .skeleton-block::before,
+  .skeleton-row,
+  .content-fade,
+  .page-swap-enter-active,
+  .page-swap-leave-active,
+  .el-loading-spinner::before,
+  .el-icon.is-loading {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

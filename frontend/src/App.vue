@@ -17,6 +17,31 @@ const isLoginPage = computed(() => route.name === 'Login')
 const serverStatus = ref(null)
 const serverOnline = ref(true)
 let serverStatusTimer = null
+const routeLoading = ref(false)
+const bootReady = ref(false)
+const bootDone = ref(false)
+let routeProgressTimer = null
+let bootReadyTimer = null
+let bootDoneTimer = null
+
+const removeBeforeEach = router.beforeEach((to, from) => {
+  if (to.path !== from.path) {
+    if (routeProgressTimer) {
+      clearTimeout(routeProgressTimer)
+      routeProgressTimer = null
+    }
+    routeLoading.value = true
+  }
+})
+
+const removeAfterEach = router.afterEach(() => {
+  if (!routeLoading.value) return
+  if (routeProgressTimer) clearTimeout(routeProgressTimer)
+  routeProgressTimer = setTimeout(() => {
+    routeLoading.value = false
+    routeProgressTimer = null
+  }, 240)
+})
 
 async function refreshServerStatus() {
   try {
@@ -89,22 +114,60 @@ onMounted(() => {
   brandingStore.load()
   refreshServerStatus()
   serverStatusTimer = setInterval(refreshServerStatus, 30000)
-  if (userStore.token) {
-    userStore.fetchProfile()
-      .then(() => userStore.rememberCurrentAccount())
-      .catch(() => {
-        /* 网络异常时保留默认昵称 */
-      })
-  }
-})
+    if (userStore.token) {
+      userStore.fetchProfile()
+        .then(() => userStore.rememberCurrentAccount())
+        .catch(() => {
+          /* 网络异常时保留默认昵称 */
+        })
+    }
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    bootReadyTimer = setTimeout(() => {
+      bootReady.value = true
+    }, reduceMotion ? 60 : 460)
+    bootDoneTimer = setTimeout(() => {
+      bootDone.value = true
+    }, reduceMotion ? 180 : 1080)
+  })
+  
+  onBeforeUnmount(() => {
+    if (serverStatusTimer) clearInterval(serverStatusTimer)
+    if (routeProgressTimer) clearTimeout(routeProgressTimer)
+    if (bootReadyTimer) clearTimeout(bootReadyTimer)
+    if (bootDoneTimer) clearTimeout(bootDoneTimer)
+    if (typeof removeBeforeEach === 'function') removeBeforeEach()
+    if (typeof removeAfterEach === 'function') removeAfterEach()
+  })
+  </script>
+  
+  <template>
+    <div
+      v-if="!bootDone"
+      class="app-boot-splash"
+      :class="{ 'is-hidden': bootReady }"
+      role="status"
+      aria-label="正在加载应用"
+    >
+      <div class="boot-orbit" aria-hidden="true">
+        <span class="boot-ring ring-one"></span>
+        <span class="boot-ring ring-two"></span>
+        <span class="boot-orbit-dot dot-one"></span>
+        <span class="boot-orbit-dot dot-two"></span>
+        <div class="boot-mark">
+          <img v-if="brandingStore.info.favicon" :src="brandingStore.info.favicon" alt="" />
+          <span v-else>{{ (brandingStore.info.name || 'A').slice(0, 1) }}</span>
+        </div>
+      </div>
+      <div class="boot-name">{{ brandingStore.info.name || 'AUTOXXT' }}</div>
+      <div class="boot-sub">{{ brandingStore.info.subtitle || 'AI 作业工作台' }}</div>
+      <div class="boot-bar"><span></span></div>
+    </div>
+    <div class="route-progress" :class="{ active: routeLoading }" aria-hidden="true"></div>
 
-onBeforeUnmount(() => {
-  if (serverStatusTimer) clearInterval(serverStatusTimer)
-})
-</script>
-
-<template>
-  <router-view v-if="isLoginPage" />
+    <router-view v-if="isLoginPage" />
 
   <el-container v-else class="layout">
     <el-aside width="232px" class="aside">
@@ -182,7 +245,11 @@ onBeforeUnmount(() => {
       </el-header>
 
       <el-main class="main">
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <transition name="page-swap" mode="out-in">
+            <component :is="Component" :key="route.path" />
+          </transition>
+        </router-view>
       </el-main>
     </el-container>
   </el-container>
@@ -433,6 +500,247 @@ onBeforeUnmount(() => {
   padding: 24px 28px 32px;
   overflow: auto;
   background: var(--app-bg);
+}
+
+/* ===================== 启动过渡：极光轨道 ===================== */
+.app-boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(52% 48% at 50% 42%, rgba(99, 102, 241, 0.16), transparent 72%),
+    radial-gradient(38% 36% at 68% 66%, rgba(34, 211, 238, 0.1), transparent 70%),
+    var(--app-bg);
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+  transition:
+    opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.58s;
+  will-change: opacity, transform;
+}
+.app-boot-splash.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(1.015);
+}
+.boot-orbit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+}
+.boot-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ring-one {
+  inset: 0;
+  border: 2px solid transparent;
+  border-top-color: #6366f1;
+  border-right-color: #8b5cf6;
+  filter: drop-shadow(0 0 7px rgba(99, 102, 241, 0.42));
+  animation: boot-orbit-spin 1.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+.ring-two {
+  inset: 13px;
+  border: 2px solid transparent;
+  border-bottom-color: #22d3ee;
+  border-left-color: #a78bfa;
+  opacity: 0.8;
+  animation: boot-orbit-spin-reverse 2.6s linear infinite;
+}
+.boot-orbit-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: boot-dot-pulse 2.2s ease-in-out infinite;
+}
+.dot-one {
+  top: 7px;
+  right: 18px;
+  background: #a5b4fc;
+  box-shadow: 0 0 10px rgba(129, 140, 248, 0.85);
+}
+.dot-two {
+  left: 12px;
+  bottom: 17px;
+  width: 4px;
+  height: 4px;
+  background: #67e8f9;
+  box-shadow: 0 0 9px rgba(34, 211, 238, 0.8);
+  animation-delay: 0.55s;
+}
+.boot-mark {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 21px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  box-shadow:
+    0 16px 38px rgba(99, 102, 241, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  animation: boot-mark-breathe 2.7s ease-in-out infinite;
+}
+.boot-mark img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.boot-mark > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6 55%, #22d3ee);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.boot-name {
+  margin-top: 24px;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  background: linear-gradient(110deg, var(--el-text-color-primary) 15%, #6366f1 52%, #22d3ee 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.boot-sub {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  color: var(--el-text-color-secondary);
+}
+.boot-bar {
+  position: relative;
+  width: 148px;
+  height: 3px;
+  margin-top: 24px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--el-fill-color-dark);
+}
+.boot-bar span {
+  display: block;
+  width: 46%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6366f1, #8b5cf6 48%, #22d3ee);
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.55);
+  animation: boot-bar-slide 1.16s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  will-change: transform;
+}
+@keyframes boot-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes boot-orbit-spin-reverse {
+  to { transform: rotate(-360deg); }
+}
+@keyframes boot-dot-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes boot-mark-breathe {
+  0%, 100% { transform: translateY(0) scale(1); box-shadow: 0 16px 38px rgba(99, 102, 241, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+  50% { transform: translateY(-3px) scale(1.025); box-shadow: 0 20px 46px rgba(99, 102, 241, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+}
+@keyframes boot-bar-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(245%); }
+}
+
+/* ===================== 路由切换顶部流光条 ===================== */
+.route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4000;
+  height: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  overflow: hidden;
+}
+.route-progress.active {
+  opacity: 1;
+}
+.route-progress::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0.06);
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, #6366f1, #8b5cf6 46%, #22d3ee);
+  box-shadow:
+    0 0 12px rgba(99, 102, 241, 0.6),
+    0 0 24px rgba(34, 211, 238, 0.3);
+}
+.route-progress.active::before {
+  animation: route-progress-grow 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.route-progress::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 90px;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75));
+  filter: blur(1px);
+  opacity: 0;
+}
+.route-progress.active::after {
+  opacity: 0.8;
+  animation: route-progress-glint 1.05s ease-in-out infinite alternate;
+}
+@keyframes route-progress-grow {
+  0% { transform: scaleX(0.04); }
+  38% { transform: scaleX(0.52); }
+  76% { transform: scaleX(0.82); }
+  100% { transform: scaleX(0.93); }
+}
+@keyframes route-progress-glint {
+  from { transform: translateX(-18px); opacity: 0.45; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-boot-splash,
+  .boot-ring,
+  .boot-orbit-dot,
+  .boot-mark,
+  .boot-bar span,
+  .route-progress::before,
+  .route-progress::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 @media (max-width: 800px) {
   .header {
