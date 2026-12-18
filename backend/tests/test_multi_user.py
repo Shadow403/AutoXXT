@@ -165,6 +165,8 @@ def test_tasks_reports_and_assignments_are_isolated_by_uid() -> None:
 def test_restore_login_validates_session_and_chaoxing_cookie(monkeypatch) -> None:
     token = _session("uid-restore", "测试用户乙")
     client = TestClient(app)
+    # 本测试验证每次远端校验逻辑；关闭短期校验缓存
+    monkeypatch.setattr(auth_api, "_RESTORE_VERIFY_TTL_SECONDS", 0)
 
     class FreshClient:
         name = "ChaoxingClient"
@@ -199,5 +201,49 @@ def test_restore_login_validates_session_and_chaoxing_cookie(monkeypatch) -> Non
         # 不存在 token
         r3 = client.post("/api/auth/restore", json={"token": "not-exists-token"})
         assert r3.status_code == 401
+    finally:
+        sessions_store.delete(token)
+
+
+def test_restore_login_reuses_recent_verification_cache(monkeypatch) -> None:
+    token = _session("uid-cache", "缓存用户")
+    client = TestClient(app)
+    calls: list[dict] = []
+
+    class FreshClient:
+        name = "ChaoxingClient"
+
+        def __init__(self, fresh: dict) -> None:
+            calls.append(fresh)
+
+        async def get_profile(self) -> dict:
+            return calls[-1]
+
+        async def close(self) -> None:
+            pass
+
+    try:
+        monkeypatch.setattr(
+            auth_api,
+            "build_client",
+            lambda data: FreshClient(
+                {
+                    "uid": "uid-cache",
+                    "nickname": "缓存用户",
+                    "school": "缓存大学",
+                    "avatar": "https://photo.chaoxing.com/p/uid-cache_100",
+                }
+            ),
+        )
+        r1 = client.post("/api/auth/restore", json={"token": token})
+        assert r1.status_code == 200, r1.text
+        assert len(calls) == 1
+        # TTL 内再次切换：直接使用缓存校验结果，不再请求学习通
+        r2 = client.post("/api/auth/restore", json={"token": token})
+        assert r2.status_code == 200, r2.text
+        assert len(calls) == 1
+        data = r2.json()["data"]
+        assert data["nickname"] == "缓存用户"
+        assert data["school"] == "缓存大学"
     finally:
         sessions_store.delete(token)
