@@ -295,51 +295,94 @@ onMounted(() => {
           </div>
         </div>
         <div class="surface-body">
-          <div class="brand-panel">
-            <img
-              v-if="brandingStore.info.favicon"
-              :src="brandingStore.info.favicon"
-              class="brand-logo"
-              :alt="brandingStore.info.name || 'AUTOXXT'"
-            />
-            <div class="brand-info">
-              <div class="brand-name">{{ brandingStore.info.name || 'AUTOXXT' }}</div>
-              <div class="brand-sub">{{ brandingStore.info.subtitle || 'AI 作业工作台' }}</div>
-              <div class="brand-desc">{{ brandingStore.info.description || '学习通作业 AI 自动代做与报告系统' }}</div>
-              <div class="brand-meta">
-                <a
-                  class="brand-link"
-                  :href="GITHUB_URL"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :title="GITHUB_URL"
-                >
-                  <el-icon><Link /></el-icon>
-                  <span>{{ GITHUB_URL }}</span>
-                </a>
-                <button
-                  type="button"
-                  class="license-chip license-chip-button"
-                  title="点击查看开源许可协议详情"
-                  aria-haspopup="dialog"
-                  aria-label="查看开源基础版 AGPL-3.0-or-later 许可详情"
-                  @click="licenseDialogVisible = true"
-                >
-                  <span class="license-chip-label">开源基础版：</span>
-                  <strong>AGPL-3.0-or-later</strong>
-                  <el-icon class="license-chip-arrow"><ArrowRight /></el-icon>
-                </button>
+          <div class="about-showcase">
+            <span class="about-aurora about-aurora-teal" aria-hidden="true"></span>
+            <span class="about-aurora about-aurora-indigo" aria-hidden="true"></span>
+            <span class="about-dots" aria-hidden="true"></span>
+
+            <div class="about-main">
+              <div class="about-mark">
+                <img
+                  v-if="brandingStore.info.favicon"
+                  :src="brandingStore.info.favicon"
+                  class="about-logo"
+                  :alt="brandingStore.info.name || 'AUTOXXT'"
+                />
+                <span v-else class="about-mark-fallback">
+                  {{ (brandingStore.info.name || 'A').slice(0, 1) }}
+                </span>
+              </div>
+              <div class="about-info">
+                <div class="about-heading">
+                  <span class="about-name">{{ brandingStore.info.name || 'AUTOXXT' }}</span>
+                  <span class="about-badge">
+                    {{ brandingStore.info.subtitle || 'AI 作业工作台' }}
+                  </span>
+                </div>
+                <p class="about-desc">
+                  {{ brandingStore.info.description || '学习通作业 AI 自动代做与报告系统' }}
+                </p>
+                <div class="about-meta">
+                  <a
+                    class="about-link"
+                    :href="GITHUB_URL"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :title="GITHUB_URL"
+                  >
+                    <el-icon><Link /></el-icon>
+                    <span class="about-link-text">github.com/Shadow403/AutoXXT</span>
+                    <el-icon class="about-link-arrow"><TopRight /></el-icon>
+                  </a>
+                  <button
+                    type="button"
+                    class="license-chip license-chip-button"
+                    title="点击查看开源许可协议详情"
+                    aria-haspopup="dialog"
+                    aria-label="查看开源基础版 AGPL-3.0-or-later 许可详情"
+                    @click="licenseDialogVisible = true"
+                  >
+                    <el-icon class="license-chip-icon"><Document /></el-icon>
+                    <span class="license-chip-label">开源基础版</span>
+                    <span class="license-chip-sep" aria-hidden="true"></span>
+                    <strong>AGPL-3.0-or-later</strong>
+                    <el-icon class="license-chip-arrow"><ArrowRight /></el-icon>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="version-tiles">
-            <div class="version-tile">
-              <span>前端版本</span>
-              <strong>v{{ brandingStore.info.version || '—' }}</strong>
-            </div>
-            <div class="version-tile">
-              <span>后端版本</span>
-              <strong>v{{ settings?.version || '—' }}</strong>
+
+            <div class="about-versions">
+              <div class="versions-head">
+                <span class="versions-eyebrow">RELEASE</span>
+                <span class="versions-title">版本信息</span>
+              </div>
+              <div class="version-list">
+                <div class="version-row">
+                  <span class="version-icon version-icon-fe">
+                    <el-icon><Monitor /></el-icon>
+                  </span>
+                  <div class="version-copy">
+                    <span class="version-label">前端版本</span>
+                    <span class="version-hint">Web 界面</span>
+                  </div>
+                  <strong class="version-value">
+                    v{{ brandingStore.info.version || '—' }}
+                  </strong>
+                </div>
+                <div class="version-row">
+                  <span class="version-icon version-icon-be">
+                    <el-icon><Cpu /></el-icon>
+                  </span>
+                  <div class="version-copy">
+                    <span class="version-label">后端版本</span>
+                    <span class="version-hint">API 服务</span>
+                  </div>
+                  <strong class="version-value">
+                    v{{ settings?.version || '—' }}
+                  </strong>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -666,8 +709,7 @@ onMounted(() => {
   min-width: 0;
 }
 .about-card .surface-body {
-  justify-content: space-between;
-  gap: 14px;
+  padding: 14px 16px 16px;
 }
 .settings-card-wide {
   grid-column: 1 / -1;
@@ -796,131 +838,325 @@ onMounted(() => {
 .info-row-note {
   background: var(--el-fill-color-lighter);
 }
-.brand-panel {
+.about-showcase {
+  --about-text: #0f172a;
+  --about-muted: #64748b;
+  --about-accent: #0f766e;
+  --about-soft: rgba(15, 118, 110, 0.08);
+  --about-line: rgba(15, 23, 42, 0.08);
+  --about-action-bg: rgba(255, 255, 255, 0.7);
+  --about-action-border: rgba(15, 23, 42, 0.1);
+  --about-action-hover-bg: #ffffff;
+  --about-version-bg: rgba(255, 255, 255, 0.56);
+  --about-version-icon-fe-bg: rgba(15, 118, 110, 0.1);
+  --about-version-icon-fe-text: #0f766e;
+  --about-version-icon-be-bg: rgba(79, 70, 229, 0.1);
+  --about-version-icon-be-text: #4f46e5;
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 16px 18px;
-  border-radius: 12px;
-  border: 1px solid rgba(20, 184, 166, 0.18);
-  background-color: var(--el-fill-color-lighter);
-  background-image: linear-gradient(135deg, rgba(20, 184, 166, 0.1), rgba(99, 102, 241, 0.06) 55%, rgba(139, 92, 246, 0.03));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  min-height: 132px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(15, 118, 110, 0.13);
+  background:
+    radial-gradient(circle at 8% 0%, rgba(20, 184, 166, 0.11), transparent 38%),
+    linear-gradient(135deg, #f8fbff 0%, #f4f8ff 50%, #f7f5ff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 28px rgba(15, 23, 42, 0.05);
 }
-.brand-panel::after {
-  content: '';
+.about-aurora {
   position: absolute;
-  right: -30px;
-  bottom: -70px;
-  width: 200px;
-  height: 200px;
+  z-index: -1;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(45, 212, 191, 0.18), transparent 66%);
 }
-.brand-panel > * {
+.about-aurora-teal {
+  top: -190px;
+  right: 16%;
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.15), transparent 68%);
+}
+.about-aurora-indigo {
+  right: -90px;
+  bottom: -170px;
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.18), transparent 68%);
+}
+.about-dots {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+  opacity: 0.42;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 55%, transparent 100%);
+}
+.about-main {
   position: relative;
   z-index: 1;
-}
-.about-card .brand-panel {
-  flex: 1;
+  display: flex;
   align-items: center;
-}
-.brand-logo {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  border-radius: 11px;
-  object-fit: contain;
-}
-.brand-info {
+  gap: 18px;
+  flex: 1;
   min-width: 0;
 }
-.brand-name {
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--el-text-color-primary);
+.about-mark {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 66px;
+  height: 66px;
+  flex: 0 0 66px;
+  border-radius: 19px;
+  background: linear-gradient(145deg, #ffffff, #ecfdf5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8), 0 12px 26px rgba(13, 148, 136, 0.15),
+    0 0 0 6px rgba(20, 184, 166, 0.06);
 }
-.brand-sub {
-  margin-top: 2px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--brand-primary);
+.about-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: contain;
 }
-.brand-desc {
-  margin-top: 4px;
+.about-mark-fallback {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--about-accent);
+}
+.about-info {
+  flex: 1;
+  min-width: 0;
+}
+.about-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.about-name {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--about-text);
+}
+.about-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--about-soft);
+  color: var(--about-accent);
   font-size: 11.5px;
-  line-height: 1.55;
-  color: var(--el-text-color-secondary);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
-.brand-meta {
+.about-desc {
+  margin: 8px 0 0;
+  max-width: 560px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--about-muted);
+}
+.about-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 14px;
 }
-.brand-link {
+.about-link,
+.license-chip {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   max-width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--about-action-border);
+  background: var(--about-action-bg);
+  color: var(--about-muted);
+  font-family: inherit;
   font-size: 11.5px;
   font-weight: 500;
-  line-height: 1.5;
-  color: var(--brand-primary);
+  line-height: 1;
   text-decoration: none;
-  overflow-wrap: anywhere;
-  transition: color var(--app-transition);
-}
-.brand-link:hover {
-  color: var(--brand-primary-light);
-  text-decoration: underline;
-}
-.brand-link .el-icon {
-  flex-shrink: 0;
-  font-size: 13px;
-}
-.license-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
-  font-size: 11px;
-  font-family: inherit;
-  line-height: 1.5;
   white-space: nowrap;
-  color: var(--el-text-color-secondary);
-}
-.license-chip strong {
-  font-weight: 600;
-  color: var(--el-text-color-regular);
-}
-.license-chip-button {
-  appearance: none;
-  cursor: pointer;
   transition: border-color var(--app-transition), background-color var(--app-transition),
     color var(--app-transition);
+}
+.about-link:hover,
+.about-link:focus-visible {
+  outline: none;
+  border-color: rgba(15, 118, 110, 0.35);
+  background: var(--about-action-hover-bg);
+  color: var(--about-accent);
+}
+.about-link:focus-visible,
+.license-chip-button:focus-visible {
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.22);
+}
+.about-link .el-icon {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--about-accent);
+}
+.about-link-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.about-link-arrow {
+  font-size: 11px !important;
+  opacity: 0.65;
+}
+.license-chip {
+  appearance: none;
+  cursor: pointer;
+}
+.license-chip-icon {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--about-accent);
+}
+.license-chip-label {
+  color: var(--about-muted);
+}
+.license-chip-sep {
+  width: 1px;
+  height: 11px;
+  margin: 0 1px;
+  background: var(--about-line);
+}
+.license-chip strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--about-text);
+  transition: color var(--app-transition);
 }
 .license-chip-button:hover,
 .license-chip-button:focus-visible {
   outline: none;
-  border-color: var(--el-color-primary-light-5);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-text-color-regular);
+  border-color: rgba(15, 118, 110, 0.35);
+  background: var(--about-action-hover-bg);
 }
-.license-chip-button:focus-visible {
-  box-shadow: 0 0 0 2px var(--el-color-primary-light-7);
+.license-chip-button:hover strong,
+.license-chip-button:focus-visible strong {
+  color: var(--about-accent);
 }
 .license-chip-arrow {
   margin-left: 1px;
   font-size: 11px;
-  color: var(--brand-primary);
+  color: var(--about-accent);
+  opacity: 0.85;
+  transition: transform var(--app-transition);
+}
+.license-chip-button:hover .license-chip-arrow {
+  transform: translateX(2px);
+}
+.about-versions {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--about-line);
+}
+.versions-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.versions-eyebrow {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--about-accent);
+}
+.versions-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--about-muted);
+}
+.version-list {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid var(--about-line);
+  background: var(--about-version-bg);
+}
+.version-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+.version-icon-fe {
+  color: var(--about-version-icon-fe-text);
+  background: var(--about-version-icon-fe-bg);
+}
+.version-icon-be {
+  color: var(--about-version-icon-be-text);
+  background: var(--about-version-icon-be-bg);
+}
+.version-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.version-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--about-text);
+  white-space: nowrap;
+}
+.version-hint {
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--about-muted);
+  opacity: 0.78;
+  white-space: nowrap;
+}
+.version-value {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--about-text);
+  white-space: nowrap;
 }
 .license-dialog-head {
   min-width: 0;
@@ -986,32 +1222,6 @@ onMounted(() => {
 }
 .license-official-link:hover {
   text-decoration: underline;
-}
-.version-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 14px;
-  flex-shrink: 0;
-}
-.version-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
-  border-radius: 11px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
-}
-.version-tile span {
-  font-size: 11.5px;
-  color: var(--el-text-color-secondary);
-}
-.version-tile strong {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--el-text-color-primary);
-  font-variant-numeric: tabular-nums;
 }
 .storage-overview {
   display: grid;
@@ -1115,33 +1325,30 @@ onMounted(() => {
 :global(html.dark) .model-banner::after {
   background: radial-gradient(circle, rgba(129, 140, 248, 0.28), transparent 68%);
 }
-:global(html.dark) .brand-panel {
-  background-color: var(--el-bg-color);
-  background-image: linear-gradient(120deg, rgba(20, 184, 166, 0.2), rgba(99, 102, 241, 0.11) 55%, rgba(139, 92, 246, 0.07));
-  border-color: rgba(45, 212, 191, 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 22px rgba(0, 0, 0, 0.18);
-}
-:global(html.dark) .brand-panel::after {
-  background: radial-gradient(circle, rgba(45, 212, 191, 0.24), transparent 68%);
-}
 .summary-grid.is-production {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .settings-columns.is-production {
   grid-template-columns: 1fr;
 }
-.settings-columns.is-production .about-card .surface-body {
+.settings-columns.is-production .about-showcase {
   flex-direction: row;
   align-items: center;
-  gap: 18px;
+  gap: 24px;
 }
-.settings-columns.is-production .about-card .brand-panel {
-  flex: 1;
-  min-height: 96px;
+.settings-columns.is-production .about-versions {
+  flex: 0 1 306px;
+  width: 306px;
+  padding-top: 0;
+  padding-left: 22px;
+  border-top: none;
+  border-left: 1px solid var(--about-line);
 }
-.settings-columns.is-production .about-card .version-tiles {
-  flex: 0 0 340px;
-  margin-top: 0;
+.settings-columns.is-production .version-list {
+  flex-direction: column;
+}
+.settings-columns.is-production .version-row {
+  flex: none;
 }
 @media (max-width: 1100px) {
   .summary-grid {
@@ -1174,20 +1381,73 @@ onMounted(() => {
   .storage-overview {
     grid-template-columns: 1fr;
   }
-  .settings-columns.is-production .about-card .surface-body {
+  .settings-columns.is-production .about-showcase {
     flex-direction: column;
     align-items: stretch;
-    gap: 14px;
+    gap: 18px;
   }
-  .settings-columns.is-production .about-card .brand-panel {
-    min-height: 0;
-  }
-  .settings-columns.is-production .about-card .version-tiles {
+  .settings-columns.is-production .about-versions {
     flex: none;
     width: 100%;
+    padding-top: 16px;
+    padding-left: 0;
+    border-top: 1px solid var(--about-line);
+    border-left: none;
+  }
+  .settings-columns.is-production .version-list {
+    flex-direction: row;
+  }
+  .settings-columns.is-production .version-row {
+    flex: 1;
   }
 }
 @media (max-width: 560px) {
+  .about-showcase {
+    padding: 16px;
+    gap: 16px;
+  }
+  .about-main {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .about-mark {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+    border-radius: 15px;
+  }
+  .about-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .about-name {
+    font-size: 21px;
+  }
+  .about-meta {
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .about-link,
+  .license-chip {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .license-chip strong {
+    font-size: 11px;
+  }
+  .about-link-text {
+    max-width: 190px;
+  }
+  .version-list,
+  .settings-columns.is-production .version-list {
+    flex-direction: column;
+  }
+  .version-row,
+  .settings-columns.is-production .version-row {
+    flex: none;
+  }
   .summary-grid {
     grid-template-columns: 1fr;
   }

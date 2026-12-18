@@ -726,3 +726,35 @@ html.theme-transitioning *::after {
     font-size: 22px;
   }
 }
+
+/* 关于应用品牌卡片：暗色主题（写在全局样式中，避免 scoped :global(html.dark) 后代选择器被错误编译） */
+html.dark .about-showcase {
+  --about-text: #f8fafc;
+  --about-muted: #94a3b8;
+  --about-accent: #5eead4;
+  --about-soft: rgba(45, 212, 191, 0.12);
+  --about-line: rgba(148, 163, 184, 0.16);
+  --about-action-bg: rgba(15, 23, 42, 0.34);
+  --about-action-border: rgba(148, 163, 184, 0.2);
+  --about-action-hover-bg: rgba(30, 41, 59, 0.72);
+  --about-version-bg: rgba(15, 23, 42, 0.28);
+  --about-version-icon-fe-bg: rgba(45, 212, 191, 0.12);
+  --about-version-icon-fe-text: #5eead4;
+  --about-version-icon-be-bg: rgba(129, 140, 248, 0.14);
+  --about-version-icon-be-text: #a5b4fc;
+  border-color: rgba(125, 211, 252, 0.12);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(45, 212, 191, 0.14), transparent 42%),
+    radial-gradient(ellipse at 75% 108%, rgba(99, 102, 241, 0.16), transparent 46%),
+    linear-gradient(135deg, #0d1829 0%, #0e1b31 46%, #141a34 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 16px 40px rgba(2, 6, 23, 0.28);
+}
+html.dark .about-dots {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  opacity: 0.32;
+}
+html.dark .about-mark {
+  background: linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.2), 0 14px 30px rgba(2, 6, 23, 0.4),
+    0 0 0 6px rgba(45, 212, 191, 0.05);
+}
