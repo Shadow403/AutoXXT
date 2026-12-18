@@ -68,15 +68,32 @@ const courseOptions = computed(() => {
   return [...set]
 })
 
-const statusOptions = ['未提交', '已截止', '待重做', '待批阅', '已完成']
+const statusOptions = ['未提交', '已截止', '待重做', '待审核', '待批阅', '已完成']
 
-// 作业状态排序权重：未提交 0（最前）→ 待重做 1 → 待批阅 2 → 已完成 3（最后）
-const assignmentStatusWeight = { 未提交: 0, 已截止: 1, 待重做: 2, 待批阅: 3, 已完成: 4 }
+// 作业状态排序权重：未提交 → 已截止 → 待重做 → 待审核 → 待批阅 → 已完成（最后）
+const assignmentStatusWeight = { 未提交: 0, 已截止: 1, 待重做: 2, 待审核: 3, 待批阅: 4, 已完成: 5 }
+
+function assignmentListPrimaryStatus(assignment) {
+  const text = String(rowStatus(assignment)?.text || displayAssignmentStatus(assignment) || '')
+  return text.split(' · ')[0].trim()
+}
+
+function matchesAssignmentFilterStatus(assignment, target) {
+  if (!target) return true
+  const rowText = String(rowStatus(assignment)?.text || displayAssignmentStatus(assignment) || '')
+  const primary = rowText.split(' · ')[0].trim()
+  if (primary === target) return true
+  if (target === '已截止' && rowText.includes('已截止')) return true
+  if (['未提交', '待重做'].includes(target) && displayAssignmentStatus(assignment) === target) {
+    return true
+  }
+  return false
+}
 
 const filteredAssignments = computed(() => {
   const list = assignments.value.filter((a) => {
     if (filterCourse.value && a.course_name !== filterCourse.value) return false
-    if (filterStatus.value && displayAssignmentStatus(a) !== filterStatus.value) return false
+    if (filterStatus.value && !matchesAssignmentFilterStatus(a, filterStatus.value)) return false
     if (filterDeadline.value?.length === 2 && a.deadline) {
       const day = String(a.deadline).slice(0, 10)
       if (day < filterDeadline.value[0] || day > filterDeadline.value[1]) return false
@@ -86,7 +103,8 @@ const filteredAssignments = computed(() => {
   if (assignmentSort.value === 'status') {
     list.sort(
       (a, b) =>
-        (assignmentStatusWeight[a.status] ?? 1) - (assignmentStatusWeight[b.status] ?? 1)
+        (assignmentStatusWeight[assignmentListPrimaryStatus(a)] ?? 9) -
+        (assignmentStatusWeight[assignmentListPrimaryStatus(b)] ?? 9)
     )
   } else if (assignmentSort.value === 'created') {
     // 按创建时间倒序（最新在前），无创建时间的放最后
@@ -1198,6 +1216,7 @@ function statusType(status) {
   if (status === '已完成') return 'success'
   if (status === '未提交') return 'warning'
   if (status === '待重做') return 'danger'
+  if (status === '待审核') return 'primary'
   if (status === '待批阅') return 'primary'
   if (status === '已截止') return 'info'
   return 'info'
