@@ -24,7 +24,9 @@ from app.core.response import ApiEnvelopeMiddleware
 from app.core.settings import get_settings
 from app.core.version import get_version
 from app.models.schemas import AppInfo, ServerStatus
+from app.services.ai_worker import resume_interrupted_tasks
 from app.services.session import session_manager
+from app.utils.logger import logger
 from app.utils.terminal_logo import print_startup_logo
 
 
@@ -58,6 +60,12 @@ def create_app() -> FastAPI:
             version=branding["version"],
             port=settings.port,
         )
+        try:
+            resumed = await resume_interrupted_tasks()
+            if resumed:
+                logger.info("服务重启后已自动恢复 {} 个中断任务", resumed)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("恢复中断任务失败：{}", exc)
         yield
 
     app = FastAPI(

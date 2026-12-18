@@ -21,7 +21,7 @@ from typing import Any
 import httpx
 
 from app.core.settings import get_settings
-from app.core.storage import normalize_owner_uid, reports_store, tasks_store
+from app.core.storage import assignments_store, normalize_owner_uid, reports_store, tasks_store
 from app.models.schemas import Assignment, Question, TaskStatus, WorkAttachment
 from app.services.notice_processor import extract_text_from_bytes
 from app.services.report_gen import generate_report
@@ -1272,6 +1272,8 @@ async def run_assignment_task(
     assignment: Assignment,
     session_id: str,
     auto_submit: bool,
+    *,
+    resume: bool = False,
 ) -> None:
     """后台任务：AI 逐题作答 → 生成报告 → 按开关提交。
 
@@ -1462,8 +1464,42 @@ async def run_assignment_task(
                 total = 1
                 _update(total_questions=total)
 
-            answered = []
-            for q in assignment.questions:
+            answered: list[Question] = []
+            if resume:
+                existing_task = scoped_tasks.load(task_id) or {}
+                saved_answers = existing_task.get("answers") or []
+                for idx, raw in enumerate(saved_answers[: len(assignment.questions)]):
+                    try:
+                        saved_q = Question(**raw)
+                    except Exception:  # noqa: BLE001
+                        break
+                    expected = assignment.questions[idx]
+                    if (
+                        saved_q.index != expected.index
+                        or saved_q.title.strip() != expected.title.strip()
+                    ):
+                        break
+                    answered.append(saved_q)
+                if answered:
+                    logger.info(
+                        "任务 {} 从已保存进度恢复：已完成 {}/{} 题",
+                        task_id,
+                        len(answered),
+                        total,
+                    )
+                    update_progress(
+                        stage="恢复任务",
+                        message=f"服务重启后继续作答：已完成 {len(answered)}/{total} 题，继续生成剩余题目…",
+                        percent=20 + int(70 * len(answered) / max(total, 1)),
+                        current=len(answered) or 1,
+                        total=total,
+                        thinking="",
+                        answer_preview="",
+                        reason_preview="",
+                        thinking_question=0,
+                        review_hold=False,
+                    )
+            for q in assignment.questions[len(answered):]:
                 question_no = len(answered) + 1
                 base_percent = 20 + int(70 * len(answered) / max(total, 1))
                 update_progress(
@@ -1737,3 +1773,113 @@ def start_task(
         },
     )
     asyncio.create_task(run_assignment_task(task_id, assignment, session_id, auto_submit))
+
+
+def _mark_task_interrupted(uid: str, task_id: str, data: dict[str, Any], message: str) -> None:
+    now = datetime.now().isoformat()
+    progress = dict(data.get("progress") or {})
+    progress.update(stage="任务中断", message=message, review_hold=False)
+    data.update(
+        status=TaskStatus.FAILED.value,
+        error=message,
+        updated_at=now,
+        progress=progress,
+    )
+    tasks_store.for_user(uid).save(task_id, data)
+
+
+async def resume_interrupted_tasks() -> int:
+    """服务启动时恢复上次进程遗留的 pending/running/submitting 任务。
+
+    - 普通逐题作答任务：保留已保存的 answers，只继续生成剩余题目，再生成报告/提交文件；
+    - 若题目快照缺失或当前进程没有该账号的已确认会话，则标记 failed 并给出明确提示，避免永久卡在「代做中」。
+    """
+    resumed = 0
+    try:
+        raw_keys = list(tasks_store.keys())
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("扫描中断任务失败：{}", exc)
+        return 0
+    for full_key in raw_keys:
+        if "__" in full_key:
+            uid_raw, task_id = full_key.split("__", 1)
+        else:
+            uid_raw, task_id = "legacy", full_key
+        uid = normalize_owner_uid(uid_raw)
+        data = tasks_store.load(full_key) or {}
+        if data.get("status") not in {
+            TaskStatus.PENDING.value,
+            TaskStatus.RUNNING.value,
+            TaskStatus.SUBMITTING.value,
+        }:
+            continue
+        assignment_id = str(data.get("assignment_id") or "")
+        cached = assignments_store.for_user(uid).load(assignment_id) or {}
+        question_raws = data.get("assignment_questions") or cached.get("questions") or []
+        attachment_raws = data.get("assignment_attachments") or cached.get("attachments") or []
+        try:
+            assignment = Assignment(
+                assignment_id=assignment_id,
+                course_id=str(cached.get("course_id") or ""),
+                course_name=str(data.get("course_name") or cached.get("course_name") or ""),
+                title=str(data.get("assignment_title") or cached.get("title") or "未命名作业"),
+                status=str(cached.get("status") or "未提交"),
+                deadline=cached.get("deadline"),
+                created_at=str(cached.get("created_at") or ""),
+                url=str(cached.get("url") or ""),
+                questions=[Question(**q) for q in question_raws if isinstance(q, dict)],
+                attachments=[WorkAttachment(**a) for a in attachment_raws if isinstance(a, dict)],
+            )
+        except Exception as exc:  # noqa: BLE001
+            _mark_task_interrupted(uid, task_id, data, f"服务重启导致任务中断：{exc}，请重试")
+            continue
+        if not assignment.questions:
+            _mark_task_interrupted(
+                uid, task_id, data, "服务重启导致任务中断，未找到题目快照，请重试"
+            )
+            continue
+        session_id: str | None = None
+        try:
+            session_keys = list(session_manager.store.keys())
+        except Exception:  # noqa: BLE001
+            session_keys = []
+        for sid in session_keys:
+            sess = session_manager.get(sid) or {}
+            if not sess.get("confirmed"):
+                continue
+            if normalize_owner_uid(sess.get("uid") or "") == uid:
+                session_id = sid
+                break
+        if not session_id:
+            _mark_task_interrupted(
+                uid, task_id, data, "服务重启导致任务中断，请重新登录后点击重试"
+            )
+            continue
+        progress = dict(data.get("progress") or {})
+        progress.update(
+            stage="恢复任务",
+            message="服务重启，正在恢复上次中断的作答任务…",
+            review_hold=False,
+        )
+        data.update(
+            status=TaskStatus.PENDING.value,
+            error=None,
+            updated_at=datetime.now().isoformat(),
+            progress=progress,
+        )
+        tasks_store.for_user(uid).save(task_id, data)
+        try:
+            asyncio.create_task(
+                run_assignment_task(
+                    task_id,
+                    assignment,
+                    session_id,
+                    bool(data.get("auto_submit")),
+                    resume=True,
+                )
+            )
+            resumed += 1
+            logger.info("已安排恢复中断任务：task_id={} uid={}", task_id, uid)
+        except Exception as exc:  # noqa: BLE001
+            _mark_task_interrupted(uid, task_id, data, f"服务重启导致任务中断：{exc}，请重试")
+    return resumed
