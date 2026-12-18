@@ -181,6 +181,8 @@ const taskMap = computed(() => {
 // 状态列统一渲染：返回 { text, type }，始终用同一个 el-tag 避免高度跳变
 function rowStatus(row) {
   const t = taskMap.value.get(row.assignment_id)
+  const assignmentStatus = displayAssignmentStatus(row)
+  const assignmentFinal = Boolean(assignmentStatus && isNonActionableStatus(assignmentStatus))
   if (t) {
     const map = {
       pending: { text: '排队中', type: 'info' },
@@ -191,15 +193,31 @@ function rowStatus(row) {
       submitted: { text: '已提交', type: 'success' },
       failed: { text: '失败', type: 'danger' }
     }
-    const base = map[t.status] || { text: t.status, type: 'info' }
-    if (isExpiredAssignment(row) && !['submitted', 'approved', 'submitting'].includes(t.status)) {
-      return { ...base, text: `${base.text} · 已截止` }
+    if (['pending', 'running', 'submitting'].includes(t.status)) {
+      const base = map[t.status]
+      if (isExpiredAssignment(row)) return { ...base, text: `${base.text} · 已截止` }
+      return base
     }
-    return base
+    if (t.status === 'done') {
+      if (assignmentStatus === '已完成') return { text: '已完成', type: 'success' }
+      const base = map.done
+      if (isExpiredAssignment(row)) return { ...base, text: '待审核 · 已截止' }
+      return base
+    }
+    if (t.status === 'failed') {
+      const base = map.failed
+      if (isExpiredAssignment(row)) return { ...base, text: '失败 · 已截止' }
+      return base
+    }
+    // 提交成功后优先展示作业在平台上的批阅状态：待批阅 → 已完成
+    if (assignmentFinal) {
+      return { text: assignmentStatus, type: statusType(assignmentStatus) }
+    }
+    return map[t.status] || { text: t.status, type: 'info' }
   }
   return {
-    text: displayAssignmentStatus(row),
-    type: statusType(displayAssignmentStatus(row))
+    text: assignmentStatus,
+    type: statusType(assignmentStatus)
   }
 }
 
@@ -607,6 +625,8 @@ async function doApprove() {
       ElMessage.success('审核通过，已提交')
       if (detailAssignment.value) {
         detailAssignment.value.status = '待批阅'
+        const row = assignments.value.find((a) => a.assignment_id === detailAssignment.value.assignment_id)
+        if (row) row.status = '待批阅'
         activeTab.value = 'grade'
         loadGrade(detailAssignment.value.assignment_id)
       }

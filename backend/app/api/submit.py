@@ -61,6 +61,9 @@ async def submit_task(
     if result.get("ok"):
         data["status"] = TaskStatus.SUBMITTED.value
         data["error"] = None
+        from app.api.assignments import _mark_assignment_submitted
+
+        _mark_assignment_submitted(scoped_assignments, data["assignment_id"])
     else:
         data["status"] = TaskStatus.DONE.value
         data["error"] = result.get("message", "提交失败，请重试")

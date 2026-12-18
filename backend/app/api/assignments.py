@@ -76,6 +76,21 @@ def _actionable_status(status: Any) -> bool:
     return str(status or "").strip() not in _NON_ACTIONABLE_STATUS_WORDS
 
 
+def _mark_assignment_submitted(scoped_assignments: Any, assignment_id: str) -> None:
+    """提交成功后把作业缓存状态推进为待批阅；已批阅/已完成的不要回退。"""
+    try:
+        data = scoped_assignments.load(assignment_id)
+        if not isinstance(data, dict):
+            return
+        current = str(data.get("status") or "")
+        if any(word in current for word in ("已完成", "已批阅", "已批改")):
+            return
+        data["status"] = "待批阅"
+        scoped_assignments.save(assignment_id, data)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _default_auto_submit(uid: str = "legacy") -> bool:
     """全局自动提交开关（默认取配置，可被运行时设置覆盖）。"""
     cfg = config_store.for_user(uid).load("global")
@@ -368,6 +383,7 @@ async def review_task(
         if result.get("ok"):
             data["status"] = TaskStatus.SUBMITTED.value
             data["error"] = None
+            _mark_assignment_submitted(scoped_assignments, data["assignment_id"])
         else:
             data["status"] = TaskStatus.DONE.value
             data["error"] = result.get("message", "提交失败，请重试")

@@ -1709,6 +1709,17 @@ async def run_assignment_task(
                 )
                 if result.get("ok"):
                     _update(status=TaskStatus.SUBMITTED.value)
+                    try:
+                        a_store = assignments_store.for_user(uid)
+                        a_data = a_store.load(assignment.assignment_id) or {}
+                        if isinstance(a_data, dict) and a_data and not any(
+                            word in str(a_data.get("status") or "")
+                            for word in ("已完成", "已批阅", "已批改")
+                        ):
+                            a_data["status"] = "待批阅"
+                            a_store.save(assignment.assignment_id, a_data)
+                    except Exception:  # noqa: BLE001
+                        pass
                     logger.info("任务 {} 已自动提交", task_id)
                 else:
                     _update(status=TaskStatus.DONE.value, error=result.get("message", "提交失败，请人工处理"))
