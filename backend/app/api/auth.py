@@ -19,6 +19,7 @@ from app.models.schemas import (
     QrStatusResponse,
     RestoreLoginRequest,
 )
+from app.services.qr_pool import get_qr_code
 from app.services.session import build_client, session_manager
 
 router = APIRouter()
@@ -35,21 +36,8 @@ async def _close(client: Any) -> None:
 
 @router.post("/qr/create", response_model=QrLoginResponse)
 async def create_qr() -> QrLoginResponse:
-    session_id = session_manager.new_session_id()
-    client = build_client(None)
-    try:
-        result = await client.create_qr(session_id)
-    finally:
-        await _close(client)
-
-    # 持久化 uuid / enc 及登录页 Cookie，供后续轮询使用
-    cookies: list[dict] = []
-    if hasattr(client, "_client"):
-        from app.services.chaoxing import export_cookies
-
-        cookies = export_cookies(client._client)  # type: ignore[attr-defined]
-    session_manager.save_qr(session_id, result.uuid, result.enc, cookies)
-    return result
+    # 使用后台二维码预热池，直接返回可用二维码（冷启动时短暂等待或回退即时生成）
+    return await get_qr_code()
 
 
 @router.post("/qr/status", response_model=QrStatusResponse)
