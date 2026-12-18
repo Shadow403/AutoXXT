@@ -331,7 +331,7 @@ onMounted(() => {
                     :title="GITHUB_URL"
                   >
                     <el-icon><Link /></el-icon>
-                    <span class="about-link-text">github.com/Shadow403/AutoXXT</span>
+                    <span class="about-link-text">{{ GITHUB_URL }}</span>
                     <el-icon class="about-link-arrow"><TopRight /></el-icon>
                   </a>
                   <button
@@ -998,6 +998,14 @@ onMounted(() => {
   transition: border-color var(--app-transition), background-color var(--app-transition),
     color var(--app-transition);
 }
+.about-link {
+  height: auto;
+  min-height: 30px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  line-height: 1.35;
+  white-space: normal;
+}
 .about-link:hover,
 .about-link:focus-visible {
   outline: none;
@@ -1015,8 +1023,11 @@ onMounted(() => {
   color: var(--about-accent);
 }
 .about-link-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .about-link-arrow {
   font-size: 11px !important;
@@ -1428,17 +1439,19 @@ onMounted(() => {
     gap: 6px;
     margin-top: 12px;
   }
-  .about-link,
   .license-chip {
     height: 28px;
     padding: 0 8px;
     font-size: 11px;
   }
-  .license-chip strong {
+  .about-link {
+    height: auto;
+    min-height: 28px;
+    padding: 4px 8px;
     font-size: 11px;
   }
-  .about-link-text {
-    max-width: 190px;
+  .license-chip strong {
+    font-size: 11px;
   }
   .version-list,
   .settings-columns.is-production .version-list {
