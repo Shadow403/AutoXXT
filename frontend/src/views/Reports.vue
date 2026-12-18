@@ -405,7 +405,7 @@ function goAssignment() {
   const id = detail.value?.assignment_id
   if (!id) return
   detailVisible.value = false
-  router.push({ path: '/', query: { assignment: String(id) } })
+  router.push({ path: '/assignments', query: { assignment: String(id) } })
 }
 
 function documentBasename(path) {

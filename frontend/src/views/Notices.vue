@@ -195,7 +195,7 @@ function goAssignment(notice) {
     return
   }
   detailVisible.value = false
-  router.push({ path: '/', query: { assignment: notice.assignment_id } })
+    router.push({ path: '/assignments', query: { assignment: notice.assignment_id } })
 }
 
 function openExam(notice) {

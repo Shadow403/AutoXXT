@@ -44,7 +44,7 @@ async function finishLogin(res, fallbackNickname = '') {
     userStore.loadAvatar()
   }
   ElMessage.success(`欢迎，${userStore.profile?.nickname || fallbackNickname || ''}`)
-  router.push('/')
+  router.push('/overview')
 }
 
 async function initQr() {
@@ -148,7 +148,7 @@ async function onHistoryLogin(account) {
     userStore.loadAvatar()
     ElMessage.success(`欢迎回来，${userStore.profile?.nickname || account.nickname || ''}`)
     clearTimers()
-    router.push('/')
+    router.push('/overview')
   } catch (e) {
     const status = Number(e?.normalized?.status || e?.response?.status || 0)
     if ([401, 403, 404].includes(status)) {

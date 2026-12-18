@@ -63,7 +63,7 @@ async function refreshServerStatus() {
 
 const menus = [
   { path: '/overview', title: '数据总览', icon: 'DataAnalysis' },
-  { path: '/', title: '作业列表', icon: 'List' },
+  { path: '/assignments', title: '作业列表', icon: 'List' },
   { path: '/notices', title: '收件中心', icon: 'Message' },
   { path: '/reports', title: '报告中心', icon: 'Document' },
   { path: '/student', title: '模拟个人', icon: 'UserFilled' },
@@ -106,7 +106,7 @@ async function onUserCommand(command) {
     const token = String(command).slice('switch:'.length)
     try {
       await userStore.switchAccount(token)
-      window.location.assign('/')
+        window.location.assign('/overview')
     } catch (e) {
       const status = Number(e?.normalized?.status || e?.response?.status || 0)
       if ([401, 403, 404].includes(status)) {

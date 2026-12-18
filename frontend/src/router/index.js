@@ -10,6 +10,10 @@ const routes = [
   },
   {
     path: '/',
+    redirect: '/overview'
+  },
+  {
+    path: '/assignments',
     name: 'Dashboard',
     component: () => import('@/views/Dashboard.vue'),
     meta: { title: '作业列表' }
@@ -44,7 +48,7 @@ const routes = [
     component: () => import('@/views/Settings.vue'),
     meta: { title: '系统设置' }
   },
-  { path: '/:pathMatch(.*)*', redirect: '/' }
+  { path: '/:pathMatch(.*)*', redirect: '/overview' }
 ]
 
 const router = createRouter({

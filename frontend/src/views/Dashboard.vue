@@ -1270,7 +1270,7 @@ onMounted(async () => {
   } else {
     ElMessage.warning('未在作业列表中找到对应作业，请刷新作业列表后重试')
   }
-  router.replace({ path: '/' })
+  router.replace({ path: '/assignments' })
 })
 onUnmounted(() => {
   stopTaskPolling()
