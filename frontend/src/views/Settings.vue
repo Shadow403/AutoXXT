@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { getSettings, updateSettings, getStorageInfo } from '@/api/setting'
 import { useBrandingStore } from '@/store/modules/branding'
 import RefreshControls from '@/components/RefreshControls.vue'
+import AGPL_LICENSE_TEXT from '@/assets/licenses/AGPL-3.0-or-later.txt?raw'
 
 const settings = ref(null)
 const storage = ref(null)
@@ -12,6 +13,8 @@ const savingAutoSubmit = ref(false)
 const brandingStore = useBrandingStore()
 const isProduction = import.meta.env.PROD
 const GITHUB_URL = 'https://github.com/Shadow403/AutoXXT'
+const AGPL_URL = 'https://www.gnu.org/licenses/agpl-3.0.html'
+const licenseDialogVisible = ref(false)
 
 const heroSub = computed(() =>
   isProduction
@@ -314,16 +317,18 @@ onMounted(() => {
                   <el-icon><Link /></el-icon>
                   <span>{{ GITHUB_URL }}</span>
                 </a>
-                <span class="brand-licenses">
-                  <span class="license-chip">
-                    <span class="license-chip-label">开源基础版：</span>
-                    <strong>AGPL-3.0-or-later</strong>
-                  </span>
-                  <span class="license-chip">
-                    <span class="license-chip-label">闭源完整版：</span>
-                    <strong>商业许可</strong>
-                  </span>
-                </span>
+                <button
+                  type="button"
+                  class="license-chip license-chip-button"
+                  title="点击查看开源许可协议详情"
+                  aria-haspopup="dialog"
+                  aria-label="查看开源基础版 AGPL-3.0-or-later 许可详情"
+                  @click="licenseDialogVisible = true"
+                >
+                  <span class="license-chip-label">开源基础版：</span>
+                  <strong>AGPL-3.0-or-later</strong>
+                  <el-icon class="license-chip-arrow"><ArrowRight /></el-icon>
+                </button>
               </div>
             </div>
           </div>
@@ -402,6 +407,42 @@ onMounted(() => {
         </div>
       </section>
     </div>
+
+    <el-dialog
+      v-model="licenseDialogVisible"
+      width="760px"
+      align-center
+      class="license-dialog"
+      destroy-on-close
+    >
+      <template #header>
+        <div class="license-dialog-head">
+          <div class="license-dialog-eyebrow">开源许可协议</div>
+          <div class="license-dialog-title">GNU Affero General Public License</div>
+          <div class="license-dialog-sub">版本 3 · AGPL-3.0-or-later · 适用于开源基础版</div>
+        </div>
+      </template>
+      <div class="license-dialog-body">
+        <p class="license-dialog-note">
+          开源基础版以 GNU Affero General Public License v3.0 or later（AGPL-3.0-or-later）授权。
+          你可以自由使用、修改和分发本软件，但需遵守协议条款；完整许可文本如下：
+        </p>
+        <pre class="license-text">{{ AGPL_LICENSE_TEXT }}</pre>
+      </div>
+      <template #footer>
+        <div class="license-dialog-footer">
+          <a
+            class="license-official-link"
+            :href="AGPL_URL"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GNU 官方许可页面 ↗
+          </a>
+          <el-button type="primary" @click="licenseDialogVisible = false">我已了解</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -842,12 +883,6 @@ onMounted(() => {
   flex-shrink: 0;
   font-size: 13px;
 }
-.brand-licenses {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
 .license-chip {
   display: inline-flex;
   align-items: center;
@@ -857,6 +892,7 @@ onMounted(() => {
   border: 1px solid var(--el-border-color-lighter);
   background: var(--el-fill-color-lighter);
   font-size: 11px;
+  font-family: inherit;
   line-height: 1.5;
   white-space: nowrap;
   color: var(--el-text-color-secondary);
@@ -864,6 +900,92 @@ onMounted(() => {
 .license-chip strong {
   font-weight: 600;
   color: var(--el-text-color-regular);
+}
+.license-chip-button {
+  appearance: none;
+  cursor: pointer;
+  transition: border-color var(--app-transition), background-color var(--app-transition),
+    color var(--app-transition);
+}
+.license-chip-button:hover,
+.license-chip-button:focus-visible {
+  outline: none;
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-regular);
+}
+.license-chip-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--el-color-primary-light-7);
+}
+.license-chip-arrow {
+  margin-left: 1px;
+  font-size: 11px;
+  color: var(--brand-primary);
+}
+.license-dialog-head {
+  min-width: 0;
+  padding-right: 24px;
+}
+.license-dialog-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--brand-primary);
+}
+.license-dialog-title {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+}
+.license-dialog-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.license-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.license-dialog-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+.license-text {
+  margin: 0;
+  padding: 14px 16px;
+  max-height: 55vh;
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.license-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.license-official-link {
+  font-size: 12px;
+  color: var(--brand-primary);
+  text-decoration: none;
+}
+.license-official-link:hover {
+  text-decoration: underline;
 }
 .version-tiles {
   display: grid;

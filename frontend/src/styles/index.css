@@ -533,6 +533,9 @@ html.dark .skeleton-block::after {
   border-radius: 16px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
 }
+.license-dialog {
+  max-width: calc(100vw - 24px);
+}
 .el-message-box {
   border-radius: 16px;
 }
