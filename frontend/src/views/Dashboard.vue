@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   listAssignments,
   getAssignmentDetail,
+  getAssignmentGrade,
   downloadAttachment,
   listAssignmentTemplates,
   uploadAssignmentTemplate,
@@ -209,6 +210,10 @@ const detailData = ref(null)
 const detailAssignment = ref(null)  // 当前查看的作业行
 const currentTask = ref(null)       // 该作业对应的代做任务
 const reviewing = ref(false)
+const gradeData = ref(null)
+const gradeLoading = ref(false)
+const gradeError = ref('')
+let gradeRequestSeq = 0
 const assignmentDetailCache = new Map()
 const canRun = computed(() => {
   const s = detailAssignment.value?.status
@@ -221,6 +226,58 @@ function isNonActionableStatus(status) {
   if (!s) return false
   return ['已完成', '待批阅', '已批阅', '已提交', '已批改', '已通过', '已审核', '待审核', '审核中', '审批中']
     .some((word) => s.includes(word))
+}
+
+const showGradeTab = computed(() => {
+  const task = currentTask.value
+  if (task && ['submitted', 'approved'].includes(task.status)) return true
+  const status = String(detailAssignment.value?.status || detailData.value?.status || '').trim()
+  if (!status) return false
+  return ['待批阅', '已完成', '已批阅', '已提交', '已批改', '已通过', '已审核', '待审核', '审核中', '审批中']
+    .some((word) => status.includes(word))
+})
+
+const gradeSummaryChips = computed(() => {
+  const summary = gradeData.value?.summary || {}
+  return [
+    ['correct', '正确'],
+    ['wrong', '错误'],
+    ['partial', '部分得分'],
+    ['graded', '已评分'],
+    ['ungraded', '待批阅']
+  ]
+    .filter(([key]) => Number(summary[key] || 0) > 0)
+    .map(([key, label]) => ({ key, label, value: Number(summary[key] || 0) }))
+})
+
+function formatGradeScore(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return '—'
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10)
+}
+
+async function loadGrade(assignmentId) {
+  if (!assignmentId) return
+  const seq = ++gradeRequestSeq
+  gradeLoading.value = true
+  gradeError.value = ''
+  try {
+    const data = await getAssignmentGrade(assignmentId, { silentError: true })
+    if (seq !== gradeRequestSeq) return
+    gradeData.value = data || null
+    if (data?.submitted && data.assignment_status) {
+      const row = assignments.value.find((a) => a.assignment_id === assignmentId)
+      if (row) row.status = data.assignment_status
+      if (detailAssignment.value?.assignment_id === assignmentId) {
+        detailAssignment.value.status = data.assignment_status
+      }
+    }
+  } catch (e) {
+    if (seq !== gradeRequestSeq) return
+    gradeError.value = '读取成绩与批阅信息失败，请稍后重试'
+  } finally {
+    if (seq === gradeRequestSeq) gradeLoading.value = false
+  }
 }
 
 
@@ -260,6 +317,10 @@ async function openDetail(assignment) {
   reportDetail.value = null
   previewHtml.value = ''
   sourcePreviewHtml.value = ''
+  gradeRequestSeq += 1
+  gradeData.value = null
+  gradeError.value = ''
+  gradeLoading.value = false
   showPreview.value = false
   activeTab.value = 'qa'
   templates.value = []
@@ -282,6 +343,10 @@ async function openDetail(assignment) {
       } else if (t.status === 'done' && t.report_id) {
         loadDocxPreview()
       }
+    }
+    if (showGradeTab.value) {
+      activeTab.value = 'grade'
+      loadGrade(assignment.assignment_id)
     }
 
   } catch (e) {
@@ -540,6 +605,11 @@ async function doApprove() {
     currentTask.value = result
     if (result.status === 'submitted') {
       ElMessage.success('审核通过，已提交')
+      if (detailAssignment.value) {
+        detailAssignment.value.status = '待批阅'
+        activeTab.value = 'grade'
+        loadGrade(detailAssignment.value.assignment_id)
+      }
     } else if (result.status === 'done') {
       ElMessage.warning(result.error || '提交未成功，请查看提示')
     }
@@ -1823,6 +1893,205 @@ onUnmounted(() => {
               </div>
             </el-tab-pane>
 
+            <!-- 成绩与批阅：已提交作业的总成绩、逐题批阅情况与审批进度 -->
+            <el-tab-pane v-if="showGradeTab" name="grade">
+              <template #label>
+                <span>成绩与批阅</span>
+                <span
+                  v-if="gradeData?.submitted"
+                  class="grade-tab-status"
+                  :class="{ 'is-reviewed': gradeData.reviewed }"
+                >
+                  {{ gradeData.status_label }}
+                </span>
+              </template>
+
+              <div class="grade-panel">
+                <div v-if="gradeLoading && !gradeData" class="grade-state">
+                  <el-icon class="is-loading"><Refresh /></el-icon>
+                  <span>正在读取学习通成绩与批阅信息…</span>
+                </div>
+                <div v-else-if="gradeError && !gradeData" class="grade-state grade-state-error">
+                  <span>{{ gradeError }}</span>
+                  <el-button
+                    type="primary"
+                    plain
+                    size="small"
+                    @click="loadGrade(detailAssignment?.assignment_id)"
+                  >
+                    重新加载
+                  </el-button>
+                </div>
+                <template v-else-if="gradeData">
+                  <div v-if="gradeError" class="grade-inline-error">
+                    <span>{{ gradeError }}</span>
+                    <el-button type="primary" link size="small" @click="loadGrade(detailAssignment?.assignment_id)">
+                      重试
+                    </el-button>
+                  </div>
+
+                  <template v-if="gradeData.submitted">
+                    <section class="grade-progress-card">
+                      <div class="grade-section-head">
+                        <div>
+                          <div class="grade-section-title">审批进度</div>
+                          <div class="grade-section-sub">{{ gradeData.message }}</div>
+                        </div>
+                        <el-tag
+                          :type="gradeData.reviewed ? 'success' : 'warning'"
+                          effect="light"
+                          round
+                        >
+                          {{ gradeData.status_label }}
+                        </el-tag>
+                      </div>
+                      <div class="grade-steps">
+                        <div
+                          v-for="(step, idx) in gradeData.progress || []"
+                          :key="step.key"
+                          class="grade-step"
+                          :class="'is-' + step.state"
+                        >
+                          <div class="grade-step-dot">
+                            <el-icon v-if="step.state === 'done'"><Check /></el-icon>
+                            <span v-else>{{ idx + 1 }}</span>
+                          </div>
+                          <div class="grade-step-body">
+                            <div class="grade-step-title">{{ step.label }}</div>
+                            <div class="grade-step-desc">{{ step.description }}</div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section class="grade-score-card">
+                      <div class="grade-score-main">
+                        <div class="grade-score-label">总成绩</div>
+                        <div class="grade-score-value">
+                          <template
+                            v-if="gradeData.total_score !== null && gradeData.total_score !== undefined"
+                          >
+                            <strong>{{ formatGradeScore(gradeData.total_score) }}</strong>
+                            <span
+                              v-if="gradeData.full_score !== null && gradeData.full_score !== undefined"
+                            >
+                              / {{ formatGradeScore(gradeData.full_score) }}
+                            </span>
+                          </template>
+                          <strong v-else class="grade-score-pending">待批阅</strong>
+                        </div>
+                        <div class="grade-score-sub">{{ gradeData.message }}</div>
+                      </div>
+                      <div class="grade-score-side">
+                        <div class="grade-chip">
+                          <span>题量</span><b>{{ gradeData.total_questions }} 题</b>
+                        </div>
+                        <div
+                          v-for="chip in gradeSummaryChips"
+                          :key="chip.key"
+                          class="grade-chip"
+                          :class="'is-' + chip.key"
+                        >
+                          <span>{{ chip.label }}</span><b>{{ chip.value }} 题</b>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section v-if="gradeData.teacher_comment" class="grade-comment">
+                      <div class="grade-comment-title">
+                        <el-icon><ChatLineSquare /></el-icon>
+                        <span>教师评语</span>
+                      </div>
+                      <div class="grade-comment-text">{{ gradeData.teacher_comment }}</div>
+                    </section>
+
+                    <section class="grade-questions">
+                      <div class="grade-section-head grade-questions-head">
+                        <div>
+                          <div class="grade-section-title">每题批阅情况</div>
+                          <div class="grade-section-sub">
+                            共 {{ gradeData.total_questions }} 题，以下为学习通平台返回的批阅结果
+                          </div>
+                        </div>
+                      </div>
+                      <div v-if="gradeData.questions?.length" class="grade-q-list">
+                        <article
+                          v-for="q in gradeData.questions"
+                          :key="q.index"
+                          class="grade-q-card"
+                          :class="'is-' + q.judge"
+                        >
+                          <div class="grade-q-head">
+                            <div class="grade-q-title-row">
+                              <span class="grade-q-no">第 {{ q.index }} 题</span>
+                              <el-tag v-if="q.qtype" size="small" type="info" effect="plain">
+                                {{ q.qtype }}
+                              </el-tag>
+                              <span class="grade-judge-badge" :class="'is-' + q.judge">
+                                {{ q.judge_label }}
+                              </span>
+                            </div>
+                            <div class="grade-q-score">
+                              <template v-if="q.score !== null && q.score !== undefined">
+                                <strong>{{ formatGradeScore(q.score) }}</strong><span> 分</span>
+                              </template>
+                              <span v-else class="grade-q-score-pending">待批阅</span>
+                            </div>
+                          </div>
+                          <div class="grade-q-title">{{ q.title }}</div>
+                          <ul v-if="q.options?.length" class="grade-q-options">
+                            <li v-for="(opt, oi) in q.options" :key="oi">{{ opt }}</li>
+                          </ul>
+                          <div class="grade-answer-grid">
+                            <div class="grade-answer-block">
+                              <div class="grade-answer-label">我的答案</div>
+                              <div v-if="q.user_answer" class="grade-answer-text is-user">
+                                {{ q.user_answer }}
+                              </div>
+                              <div v-else class="grade-answer-text is-empty">
+                                平台未展示文字答案（可能是附件/文件提交）
+                              </div>
+                            </div>
+                            <div class="grade-answer-block">
+                              <div class="grade-answer-label">正确答案 / 参考答案</div>
+                              <div v-if="q.correct_answer" class="grade-answer-text is-correct">
+                                {{ q.correct_answer }}
+                              </div>
+                              <div v-else class="grade-answer-text is-empty">—</div>
+                            </div>
+                          </div>
+                          <div v-if="q.analysis" class="grade-analysis">
+                            <span class="grade-analysis-label">答案解析</span>
+                            <span class="grade-analysis-text">{{ q.analysis }}</span>
+                          </div>
+                          <div v-if="q.judge === 'ungraded'" class="grade-q-pending-note">
+                            <el-icon><Clock /></el-icon>
+                            <span>该题尚未批阅，当前仅展示作答与参考答案，成绩公布后会自动显示得分。</span>
+                          </div>
+                        </article>
+                      </div>
+                      <el-empty v-else description="暂无逐题批阅明细" :image-size="64" />
+                    </section>
+                  </template>
+
+                  <div v-else class="grade-state grade-state-empty">
+                    <el-icon><Clock /></el-icon>
+                    <div class="grade-state-title">{{ gradeData.status_label || '暂无批阅数据' }}</div>
+                    <div class="grade-state-desc">{{ gradeData.message || '未查询到该作业的已提交记录' }}</div>
+                    <el-button
+                      type="primary"
+                      plain
+                      size="small"
+                      @click="loadGrade(detailAssignment?.assignment_id)"
+                    >
+                      重新检查
+                    </el-button>
+                  </div>
+                </template>
+                <el-empty v-else description="暂无成绩与批阅信息" :image-size="72" />
+              </div>
+            </el-tab-pane>
+
             <!-- 文件对比预览：左源文件 / 右完成文件 -->
             <el-tab-pane v-if="showPreview" label="文件对比" name="preview">
               <div v-loading="previewLoading" class="fp-compare">
@@ -3069,5 +3338,463 @@ html.dark .qa-card-active {
   border-color: var(--qa-active-border);
   background: var(--qa-active-bg);
   box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.32), 0 12px 30px var(--qa-active-glow);
+}
+
+/* ---- 成绩与批阅 ---- */
+.grade-tab-status {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--el-color-warning-light-9);
+  color: var(--el-color-warning);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 17px;
+  vertical-align: 1px;
+}
+.grade-tab-status.is-reviewed {
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success);
+}
+.grade-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 2px 14px;
+}
+.grade-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 30px 20px;
+  border-radius: 13px;
+  border: 1px dashed var(--el-border-color);
+  background: var(--el-fill-color-lighter);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+.grade-state > .el-icon {
+  font-size: 26px;
+  color: var(--brand-primary);
+}
+.grade-state-error {
+  color: var(--el-color-danger);
+}
+.grade-state-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.grade-state-desc {
+  max-width: 460px;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+.grade-inline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
+  font-size: 12px;
+}
+.grade-progress-card,
+.grade-score-card,
+.grade-comment,
+.grade-questions {
+  border-radius: 13px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+.grade-progress-card {
+  padding: 15px 16px;
+  background: linear-gradient(135deg, var(--el-color-primary-light-9), var(--el-fill-color-lighter) 62%, var(--el-bg-color));
+}
+.grade-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.grade-questions-head {
+  padding: 2px 2px 0;
+}
+.grade-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--el-text-color-primary);
+}
+.grade-section-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+.grade-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 13px;
+}
+.grade-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  opacity: 0.72;
+}
+.grade-step.is-done {
+  opacity: 1;
+  border-color: var(--el-color-success-light-7);
+  background: var(--el-color-success-light-9);
+}
+.grade-step.is-active {
+  opacity: 1;
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  box-shadow: 0 0 0 2px var(--el-color-primary-light-9);
+}
+.grade-step-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--el-fill-color-dark);
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+.grade-step.is-done .grade-step-dot {
+  background: var(--el-color-success);
+  color: #fff;
+}
+.grade-step.is-active .grade-step-dot {
+  background: var(--brand-primary);
+  color: #fff;
+}
+.grade-step-body {
+  min-width: 0;
+}
+.grade-step-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
+}
+.grade-step-desc {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
+}
+.grade-score-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+}
+.grade-score-main {
+  min-width: 0;
+}
+.grade-score-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.grade-score-value {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.2;
+}
+.grade-score-value strong {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--brand-primary);
+  font-variant-numeric: tabular-nums;
+}
+.grade-score-value span {
+  font-size: 14px;
+  font-weight: 500;
+}
+.grade-score-value .grade-score-pending {
+  font-size: 23px;
+  color: var(--el-color-warning);
+}
+.grade-score-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+.grade-score-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  max-width: 360px;
+}
+.grade-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+.grade-chip b {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+.grade-chip.is-correct b { color: var(--el-color-success); }
+.grade-chip.is-wrong b { color: var(--el-color-danger); }
+.grade-chip.is-partial b { color: var(--el-color-warning); }
+.grade-chip.is-ungraded b { color: var(--el-color-warning); }
+.grade-comment {
+  padding: 14px 16px;
+  background: linear-gradient(135deg, var(--el-color-warning-light-9), var(--el-fill-color-lighter));
+  border-color: var(--el-color-warning-light-7);
+}
+.grade-comment-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--el-color-warning-dark-2);
+}
+.grade-comment-title .el-icon {
+  font-size: 15px;
+}
+.grade-comment-text {
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--el-text-color-regular);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.grade-questions {
+  padding: 14px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.grade-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 10px;
+}
+.grade-q-card {
+  padding: 14px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  border-left: 3px solid var(--el-border-color);
+}
+.grade-q-card.is-correct { border-left-color: var(--el-color-success); }
+.grade-q-card.is-wrong { border-left-color: var(--el-color-danger); }
+.grade-q-card.is-partial { border-left-color: var(--el-color-warning); }
+.grade-q-card.is-graded { border-left-color: var(--brand-primary); }
+.grade-q-card.is-ungraded { border-left-color: var(--el-color-warning-light-3); }
+.grade-q-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.grade-q-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.grade-q-no {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  white-space: nowrap;
+}
+.grade-judge-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color);
+}
+.grade-judge-badge.is-correct { color: var(--el-color-success); background: var(--el-color-success-light-9); }
+.grade-judge-badge.is-wrong { color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
+.grade-judge-badge.is-partial { color: var(--el-color-warning); background: var(--el-color-warning-light-9); }
+.grade-judge-badge.is-graded { color: var(--brand-primary); background: var(--el-color-primary-light-9); }
+.grade-judge-badge.is-ungraded { color: var(--el-color-warning); background: var(--el-color-warning-light-9); }
+.grade-q-score {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.grade-q-score strong {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--brand-primary);
+}
+.grade-q-card.is-wrong .grade-q-score strong { color: var(--el-color-danger); }
+.grade-q-card.is-correct .grade-q-score strong { color: var(--el-color-success); }
+.grade-q-score-pending {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-color-warning);
+}
+.grade-q-title {
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.75;
+  color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.grade-q-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--el-text-color-secondary);
+}
+.grade-q-options li {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  overflow-wrap: anywhere;
+}
+.grade-answer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+.grade-answer-block {
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+}
+.grade-answer-label {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
+}
+.grade-answer-text {
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--el-text-color-regular);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.grade-answer-text.is-user { color: var(--el-text-color-primary); }
+.grade-answer-text.is-correct { color: var(--el-color-success-dark-2); }
+.grade-answer-text.is-empty { color: var(--el-text-color-placeholder); }
+.grade-analysis {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--el-color-primary-light-9);
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--el-text-color-regular);
+}
+.grade-analysis-label {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--el-color-primary-light-8);
+  color: var(--brand-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 19px;
+}
+.grade-analysis-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.grade-q-pending-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--el-text-color-secondary);
+}
+.grade-q-pending-note .el-icon {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .grade-steps {
+    grid-template-columns: 1fr;
+  }
+  .grade-score-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .grade-score-side {
+    justify-content: flex-start;
+    max-width: none;
+  }
+  .grade-answer-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

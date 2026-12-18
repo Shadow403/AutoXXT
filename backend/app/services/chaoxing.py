@@ -451,6 +451,16 @@ class ChaoxingClient(ChaoxingClientBase):
 
         await asyncio.gather(*(fill(a) for a in targets))
 
+    async def get_work_grade(self, assignment: Assignment) -> dict[str, Any]:
+        """读取已提交作业的学习通查看详情页，解析成绩、逐题批阅与审批进度。"""
+        from app.services.chaoxing_grade import parse_work_grade_page
+
+        resp = await self._client.get(assignment.url)
+        resp.raise_for_status()
+        return parse_work_grade_page(
+            resp.text, str(resp.url), status_hint=assignment.status
+        )
+
     @staticmethod
     def _parse_all_task(html: str) -> list[Assignment]:
         """解析「我的作业」页 HTML，抽取作业条目。

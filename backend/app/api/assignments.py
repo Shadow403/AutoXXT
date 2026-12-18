@@ -213,6 +213,71 @@ async def get_assignment_detail(
     )
 
 
+@router.get("/{assignment_id}/grade")
+async def get_assignment_grade(
+    assignment_id: str,
+    token: str = Depends(require_confirmed),
+) -> dict[str, Any]:
+    """读取已提交作业的学习通成绩、每题批阅情况与审批进度。"""
+    uid = _uid(token)
+    scoped_assignments = assignments_store.for_user(uid)
+    cached = scoped_assignments.load(assignment_id)
+    if cached is None:
+        assignments = await list_assignments(None, False, token)
+        match = next((a for a in assignments if a.assignment_id == assignment_id), None)
+        if match is None:
+            raise HTTPException(status_code=404, detail="作业不存在")
+        assignment = match
+        scoped_assignments.save(assignment.assignment_id, assignment.model_dump())
+    else:
+        assignment = Assignment(**normalize_data(cached))
+    if not assignment.url:
+        raise HTTPException(status_code=400, detail="该作业缺少详情链接")
+
+    data = session_manager.get(token) or {}
+    client = build_client(data)
+    try:
+        getter = getattr(client, "get_work_grade", None)
+        if not callable(getter):
+            return {
+                "assignment_id": assignment_id,
+                "available": False,
+                "submitted": False,
+                "reviewed": False,
+                "status": "unavailable",
+                "status_label": assignment.status,
+                "assignment_status": assignment.status,
+                "message": "当前为本地模拟模式，暂无学习通成绩与批阅信息。",
+                "title": assignment.title,
+                "total_score": None,
+                "full_score": None,
+                "score_text": "",
+                "teacher_comment": "",
+                "total_questions": 0,
+                "questions": [],
+                "summary": {},
+                "progress": [],
+            }
+        result = await getter(assignment)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        from app.utils.logger import logger
+
+        logger.exception("读取学习通成绩与批阅详情失败：{}", exc)
+        raise HTTPException(status_code=502, detail=f"读取学习通成绩与批阅详情失败：{exc}")
+    finally:
+        await _close(client)
+
+    if isinstance(result, dict):
+        result.setdefault("assignment_id", assignment_id)
+        new_status = str(result.get("assignment_status") or "")
+        if result.get("submitted") and new_status and new_status != assignment.status:
+            assignment.status = new_status
+            scoped_assignments.save(assignment.assignment_id, assignment.model_dump())
+    return result
+
+
 @router.post("/run", response_model=TaskInfo)
 async def run_assignment(
     req: RunTaskRequest,

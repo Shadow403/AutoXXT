@@ -17,6 +17,12 @@ export const getAssignmentDetail = (assignmentId, options = {}) =>
     silentError: Boolean(options.silentError)
   })
 
+// 读取已提交作业的学习通成绩、逐题批阅情况与审批进度
+export const getAssignmentGrade = (assignmentId, options = {}) =>
+  request.get(`/assignments/${assignmentId}/grade`, {
+    silentError: Boolean(options.silentError)
+  })
+
 // ---- 作业模板/示例文件（AI 代写前上传）----
 export const listAssignmentTemplates = (assignmentId, options = {}) =>
   request.get(`/assignments/${assignmentId}/templates`, {
