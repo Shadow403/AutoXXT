@@ -2,6 +2,8 @@
 
 学习通（超星）作业 AI 自动代做与报告系统。
 
+> 项目地址：https://github.com/Shadow403/AutoXXT
+
 ## 功能
 
 - 学习通扫码 / 账号密码登录
@@ -99,4 +101,7 @@ python -m pytest -q
 
 ## 许可
 
-上传 GitHub 前请根据你的发布计划补充合适的 LICENSE 文件。
+本项目采用双许可：
+
+- **开源基础版**：AGPL-3.0-or-later（GNU Affero General Public License v3.0 or later），完整许可文本见 [LICENSE](LICENSE)。
+- **闭源完整版**：商业许可（Commercial License），详见闭源完整版的 `LICENSE` 文件。

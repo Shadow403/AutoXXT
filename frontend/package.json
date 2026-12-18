@@ -2,6 +2,12 @@
   "name": "autoxxt-frontend",
   "version": "20261216.101.001",
   "private": true,
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Shadow403/AutoXXT.git"
+  },
+  "homepage": "https://github.com/Shadow403/AutoXXT",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -11,6 +11,7 @@ const loading = ref(false)
 const savingAutoSubmit = ref(false)
 const brandingStore = useBrandingStore()
 const isProduction = import.meta.env.PROD
+const GITHUB_URL = 'https://github.com/Shadow403/AutoXXT'
 
 const heroSub = computed(() =>
   isProduction
@@ -302,6 +303,28 @@ onMounted(() => {
               <div class="brand-name">{{ brandingStore.info.name || 'AUTOXXT' }}</div>
               <div class="brand-sub">{{ brandingStore.info.subtitle || 'AI 作业工作台' }}</div>
               <div class="brand-desc">{{ brandingStore.info.description || '学习通作业 AI 自动代做与报告系统' }}</div>
+              <div class="brand-meta">
+                <a
+                  class="brand-link"
+                  :href="GITHUB_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="GITHUB_URL"
+                >
+                  <el-icon><Link /></el-icon>
+                  <span>{{ GITHUB_URL }}</span>
+                </a>
+                <span class="brand-licenses">
+                  <span class="license-chip">
+                    <span class="license-chip-label">开源基础版：</span>
+                    <strong>AGPL-3.0-or-later</strong>
+                  </span>
+                  <span class="license-chip">
+                    <span class="license-chip-label">闭源完整版：</span>
+                    <strong>商业许可</strong>
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
           <div class="version-tiles">
@@ -790,6 +813,57 @@ onMounted(() => {
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--el-text-color-secondary);
+}
+.brand-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 8px;
+}
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--brand-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color var(--app-transition);
+}
+.brand-link:hover {
+  color: var(--brand-primary-light);
+  text-decoration: underline;
+}
+.brand-link .el-icon {
+  flex-shrink: 0;
+  font-size: 13px;
+}
+.brand-licenses {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.license-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--el-text-color-secondary);
+}
+.license-chip strong {
+  font-weight: 600;
+  color: var(--el-text-color-regular);
 }
 .version-tiles {
   display: grid;
