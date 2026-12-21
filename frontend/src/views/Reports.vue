@@ -649,12 +649,14 @@ onMounted(loadFromQuery)
       <el-table
         v-else
         :data="pagedReports"
-        empty-text="暂无报告"
         row-key="report_id"
         row-class-name="clickable-row"
         class="content-fade"
         @row-click="openDetail"
       >
+        <template #empty>
+          <el-empty description="暂无报告" :image-size="80" />
+        </template>
         <el-table-column label="课程" width="180" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="course-cell">{{ row.course_name || '—' }}</span>
