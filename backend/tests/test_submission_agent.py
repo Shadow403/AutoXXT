@@ -1,4 +1,4 @@
-﻿"""AI 提交形式工具调用测试：固定工具 + 现场生成并执行脚本。"""
+"""AI 提交形式工具调用测试：固定工具 + 现场生成并执行脚本。"""
 from __future__ import annotations
 
 import asyncio
@@ -141,6 +141,7 @@ def test_ai_tool_call_creates_named_markdown_file() -> None:
                 assignment=_assignment(req),
                 questions=_questions(req),
                 task_id=task_id,
+                profile=_profile(),
             )
         )
         assert len(result["files"]) == 1
@@ -200,6 +201,7 @@ def test_extra_intermediate_format_is_removed_and_deleted() -> None:
                 assignment=_assignment(req),
                 questions=_questions(req),
                 task_id=task_id,
+                profile=_profile(),
             )
         )
         assert len(result["files"]) == 1
@@ -277,6 +279,7 @@ def test_ai_generated_script_executes_and_registers_custom_html() -> None:
                 assignment=_assignment(req),
                 questions=_questions(req),
                 task_id=task_id,
+                profile=_profile(),
             )
         )
         assert len(result["files"]) == 1

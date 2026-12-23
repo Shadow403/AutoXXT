@@ -85,6 +85,8 @@ def test_provider_chat_records_usage_from_response(monkeypatch) -> None:
     seen: list[dict] = []
 
     class FakeResponse:
+        status_code = 200
+
         def raise_for_status(self):
             pass
 

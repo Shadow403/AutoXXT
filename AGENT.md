@@ -154,15 +154,9 @@ cd backend
 python -m pytest -q
 ```
 
-- 当前开源分支本地全量基线：`166 passed, 4 failed`
-- 4 个已知既有失败与敏感信息脱敏无关：
-  - `tests/test_submission_agent.py::test_ai_tool_call_creates_named_markdown_file`
-  - `tests/test_submission_agent.py::test_extra_intermediate_format_is_removed_and_deleted`
-  - `tests/test_submission_agent.py::test_ai_generated_script_executes_and_registers_custom_html`
-  - `tests/test_token_usage.py::test_provider_chat_records_usage_from_response`
-
-  原因：测试中的 `FakeResponse` 缺少 `status_code` 属性，当前环境会出现 `AttributeError`。修改 AI 请求逻辑或相关测试时请留意，不要把既有失败误判为本次改动引入。
-- 脱敏相关受影响测试最近一次运行结果：`64 passed`
+- 当前开源分支本地全量基线：`170 passed`
+- 测试数据必须保持虚构占位；`test_submission_agent.py` 中涉及姓名/学号规则的用例显式传入虚构档案
+- 修改 AI 请求逻辑或测试 mock 时，保持测试用的 `FakeResponse` 等替身与客户端接口一致（例如 `status_code` 属性）
 
 ### 前端验证
 
