@@ -1,0 +1,111 @@
+[
+  {
+    "id": "history-261223",
+    "version": "001.261223.005",
+    "date": "2026-12-23",
+    "title": "开源版界面与体验更新",
+    "summary": "开源基础版本日更新记录",
+    "items": [
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "📜",
+        "scope": "sidebar,ui",
+        "text": "左下角服务状态卡片新增「更新日志」入口；点击打开版本更新记录弹窗，可按日期查看更新内容与分类。"
+      },
+      {
+        "type": "style",
+        "type_label": "样式与体验",
+        "icon": "🎨",
+        "scope": "settings,ui",
+        "text": "《用户协议》《数据存储条款》入口移入「关于应用」展示面板和侧边栏状态卡片内部，左右两侧卡片保持等高对齐。"
+      },
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "🤖",
+        "scope": "settings,ai",
+        "text": "AI 服务接入改为展示实际生效配置：DeepSeek V4 Flash、模型标识 deepseek-flash、OpenAI 兼容接口、接口地址与 API 密钥配置状态；密钥明文不在页面或接口中回显。"
+      },
+      {
+        "type": "docs",
+        "type_label": "文档",
+        "icon": "📝",
+        "scope": "legal,login",
+        "text": "新增《用户协议》和《数据存储条款》：登录页展示协议入口、同意复选框与开发阶段题目数据结构存档提示；明确开发阶段为优化用户体验可能对未见过的题目数据结构进行存档，用于后续针对性优化。"
+      },
+      {
+        "type": "chore",
+        "type_label": "配置与维护",
+        "icon": "🔖",
+        "scope": "version",
+        "text": "版本号规范为「正式版序号.最后修改日期.当天修改次数」，例如 001.261223.005 表示第一个正式版、2026-12-23、当天第 5 次修改。"
+      }
+    ]
+  },
+  {
+    "id": "history-261216",
+    "version": "20261216.101.001",
+    "date": "2026-12-16",
+    "title": "开源基础版初始版本",
+    "summary": "开源基础版初始功能",
+    "items": [
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "🔐",
+        "scope": "auth",
+        "text": "学习通扫码 / 密码登录、同浏览器历史账号切换。"
+      },
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "👤",
+        "scope": "storage",
+        "text": "多用户数据按学习通账号 UID 隔离。"
+      },
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "📚",
+        "scope": "assignments,notices",
+        "text": "作业 / 通知同步、模板与附件上传解析。"
+      },
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "🤖",
+        "scope": "ai",
+        "text": "基础 AI 做题：逐题作答、模板 / 实验报告生成、提交文件生成。"
+      },
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "📄",
+        "scope": "reports,submit",
+        "text": "报告生成与下载 / 预览、人工审核通过 / 驳回、可选自动提交。"
+      },
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "📊",
+        "scope": "usage",
+        "text": "数据总览与当前账号 AI Token 用量统计。"
+      },
+      {
+        "type": "feat",
+        "type_label": "新功能",
+        "icon": "🗄️",
+        "scope": "database",
+        "text": "SQLite / MySQL / PostgreSQL 存储支持，可选 Redis 缓存。"
+      },
+      {
+        "type": "style",
+        "type_label": "样式与体验",
+        "icon": "🌗",
+        "scope": "theme",
+        "text": "多主题界面（亮色 / 暗色）。"
+      }
+    ]
+  }
+]

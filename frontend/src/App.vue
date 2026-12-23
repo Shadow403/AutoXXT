@@ -7,6 +7,7 @@ import { useBrandingStore } from '@/store/modules/branding'
 import { getServerStatus } from '@/api/setting'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LegalDialog from '@/components/LegalDialog.vue'
+import UpdateLogDialog from '@/components/UpdateLogDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,6 +18,7 @@ const brandingStore = useBrandingStore()
 const isLoginPage = computed(() => route.name === 'Login')
 const legalDialogVisible = ref(false)
 const legalDialogTab = ref('agreement')
+const updateLogVisible = ref(false)
 
 function openLegal(tab = 'agreement') {
   legalDialogTab.value = tab === 'storage' ? 'storage' : 'agreement'
@@ -228,6 +230,8 @@ async function onUserCommand(command) {
             <button type="button" class="aside-legal-link" @click="openLegal('agreement')">用户协议</button>
             <span class="aside-legal-sep" aria-hidden="true">·</span>
             <button type="button" class="aside-legal-link" @click="openLegal('storage')">数据存储条款</button>
+            <span class="aside-legal-sep" aria-hidden="true">·</span>
+            <button type="button" class="aside-legal-link" @click="updateLogVisible = true">更新日志</button>
           </div>
         </div>
       </div>
@@ -285,6 +289,7 @@ async function onUserCommand(command) {
     </el-container>
   </el-container>
   <LegalDialog v-model="legalDialogVisible" :initial-tab="legalDialogTab" />
+  <UpdateLogDialog v-model="updateLogVisible" />
 </template>
 
 <style scoped>
@@ -437,7 +442,7 @@ async function onUserCommand(command) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 1px;
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   line-height: 1.5;
