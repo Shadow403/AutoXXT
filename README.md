@@ -9,7 +9,7 @@
 <p>学习通（超星）作业 AI 自动代做与报告系统 · <strong>开源基础版</strong></p>
 
 <p>
-  <img src="https://img.shields.io/badge/版本-001.261223.011-6366f1?style=for-the-badge" alt="版本" />
+  <img src="https://img.shields.io/badge/版本-001.261223.012-6366f1?style=for-the-badge" alt="版本" />
   <img src="https://img.shields.io/badge/许可-AGPL--3.0--or--later-10b981?style=for-the-badge" alt="许可" />
   <img src="https://img.shields.io/badge/前端-Vue%203%20%2B%20Vite-42b883?style=for-the-badge" alt="前端" />
   <img src="https://img.shields.io/badge/后端-FastAPI-009688?style=for-the-badge" alt="后端" />
@@ -235,12 +235,12 @@ API 密钥只显示配置状态，明文永远不会返回前端或写入日志�
 
 ```text
 正式版序号.最后修改日期.当天修改次数
-001       .261223     .011
+001       .261223     .012
 ```
 
 - `001`：正式版序号（当前为第一个正式版）
 - `261223`：最后修改日期 `YYMMDD`（2026-12-23）
-- `011`：当天第 11 次修改；同日 +1，跨日归 `001`
+- `012`：当天第 12 次修改；同日 +1，跨日归 `001`
 
 ```bash
 python scripts/bump_version.py                 # 按今天日期递增
@@ -327,9 +327,3 @@ git status --short
 
 - **开源基础版**：AGPL-3.0-or-later（GNU Affero General Public License v3.0 or later），完整文本见 [`LICENSE`](LICENSE)
 - **闭源完整版**：商业许可（Commercial License），详见闭源完整版
-
-<div align="center">
-
-<strong>AUTOXXT</strong> · 让 AI 处理重复，把时间留给思考。
-
-</div>
