@@ -1,18 +1,20 @@
-"""应用品牌配置：名称、副标题、描述、favicon 等可由根目录 branding.json 修改。
+"""应用品牌配置：名称、副标题、描述、favicon 等由环境变量 / backend/.env 配置。
 
-版本号仍以根目录 VERSION 为唯一来源；get_branding() 每次读取最新配置，
+进程环境变量优先于 backend/.env（支持部署时通过容器/系统环境变量覆盖），.env 中未配置时
+使用默认值。版本号仍以根目录 VERSION 为唯一来源；get_branding() 每次读取最新配置，
 前端、API 文档和 OpenAPI info 都通过 /api/app-info 或服务端读取获得同一份品牌信息。
 """
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
+
+from dotenv import dotenv_values
 
 from app.core.version import get_version
 
 ROOT = Path(__file__).resolve().parents[3]
-BRANDING_FILE = ROOT / "branding.json"
+ENV_FILE = ROOT / "backend" / ".env"
 
 DEFAULT_BRANDING: dict[str, str] = {
     "name": "AUTOXXT",
@@ -31,20 +33,17 @@ _ENV_KEYS = {
 
 
 def get_branding() -> dict[str, str]:
-    """读取品牌配置（branding.json + 环境变量覆盖），并附带最新版本号。"""
+    """读取品牌配置（.env 文件 + 进程环境变量覆盖），并附带最新版本号。"""
     data = dict(DEFAULT_BRANDING)
     try:
-        loaded = json.loads(BRANDING_FILE.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            for key in DEFAULT_BRANDING:
-                value = loaded.get(key)
-                if isinstance(value, str) and value.strip():
-                    data[key] = value.strip()
+        file_values = dotenv_values(ENV_FILE, encoding="utf-8-sig") or {}
     except Exception:  # noqa: BLE001
-        pass
+        file_values = {}
     for key, env_key in _ENV_KEYS.items():
         value = os.getenv(env_key)
-        if value and value.strip():
-            data[key] = value.strip()
+        if not value or not value.strip():
+            value = file_values.get(env_key)
+        if value and str(value).strip():
+            data[key] = str(value).strip()
     data["version"] = get_version()
     return data

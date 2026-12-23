@@ -14,6 +14,15 @@ env/
 dist/
 build/
 
+# ---- 依赖锁文件（不提交，本地安装保留） ----
+backend/poetry.lock
+frontend/package-lock.json
+frontend/yarn.lock
+frontend/pnpm-lock.yaml
+
+# ---- 品牌配置：统一使用 backend/.env 的 APP_*，不再使用根目录 branding.json ----
+/branding.json
+
 # 环境变量（含密钥，勿提交）
 .env
 .env.*
@@ -26,6 +35,7 @@ deploy/.env.production
 # 闭源版的部署脚本、生产环境配置、构建包和运行产物不属于开源分支
 deploy/
 backend/.runtime/
+backend/.tmp-shots/
 .tmp-work/
 saved_exams/
 

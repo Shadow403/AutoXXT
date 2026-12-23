@@ -23,7 +23,7 @@ class ServerStatus(BaseModel):
 
 
 class AppInfo(BaseModel):
-    """应用品牌信息（来自根目录 branding.json + VERSION 文件）。"""
+    """应用品牌信息（来自 backend/.env 的 APP_* 环境变量 + VERSION 文件）。"""
 
     name: str                          # 应用显示名称（浏览器标题、侧栏、文档等）
     subtitle: str = ""                 # 副标题 / 标语

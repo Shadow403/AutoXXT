@@ -47,7 +47,7 @@
     }
   };
 
-  // 应用名称 / favicon 由后端品牌配置经 /api/app-info 解析；修改 branding.json 后刷新即可生效
+  // 应用名称 / favicon 由后端品牌配置经 /api/app-info 解析；修改 backend/.env 的 APP_* 后刷新即可生效
   function applyDocsBranding(info) {
     if (!info) return;
     var name = info.name || 'AUTOXXT';

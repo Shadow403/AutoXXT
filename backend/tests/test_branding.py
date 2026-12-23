@@ -1,7 +1,6 @@
 """品牌配置：名称 / 版本 / favicon 由后端 /api/app-info 解析到前端与文档。"""
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
@@ -15,12 +14,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_branding_config_matches_api_and_openapi() -> None:
-    configured = json.loads((ROOT / "branding.json").read_text(encoding="utf-8"))
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    expected = {**branding_module.DEFAULT_BRANDING, **configured, "version": version}
-    current = get_branding()
-    for key, value in expected.items():
-        assert current[key] == value
+    expected = get_branding()
+    assert expected["version"] == version
+    for key in ("name", "subtitle", "description", "favicon", "docs_favicon"):
+        assert str(expected.get(key) or "").strip()
     # 主界面（AI 代做）与 API 文档必须是两个不同的图标地址
     assert expected["favicon"] != expected["docs_favicon"]
 
@@ -58,9 +56,10 @@ def test_branding_config_matches_api_and_openapi() -> None:
     assert "AI 代做" in main_icon and "API Docs" in docs_icon
 
 
-def test_branding_file_and_env_override_are_reflected_live(tmp_path: Path) -> None:
+def test_branding_env_file_and_process_env_override_are_reflected_live(
+    tmp_path: Path, monkeypatch
+) -> None:
     client = TestClient(app)
-    original_file = branding_module.BRANDING_FILE
     env_keys = ["APP_NAME", "APP_SUBTITLE", "APP_DESCRIPTION", "APP_FAVICON", "APP_DOCS_FAVICON"]
     old_env = {key: os.environ.get(key) for key in env_keys}
     custom = {
@@ -71,11 +70,15 @@ def test_branding_file_and_env_override_are_reflected_live(tmp_path: Path) -> No
         "docs_favicon": "/custom/docs-favicon.svg",
     }
     try:
-        temp_file = tmp_path / "branding.json"
-        temp_file.write_text(json.dumps(custom), encoding="utf-8")
-        branding_module.BRANDING_FILE = temp_file
         for key in env_keys:
             os.environ.pop(key, None)
+        temp_file = tmp_path / "branding.env"
+        temp_file.write_text(
+            "\n".join(f'{env_key}="{value}"' for (key, value), env_key in zip(custom.items(), env_keys))
+            + "\n",
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(branding_module, "ENV_FILE", temp_file)
         data = get_branding()
         assert data["name"] == custom["name"]
         assert data["subtitle"] == custom["subtitle"]
@@ -88,7 +91,7 @@ def test_branding_file_and_env_override_are_reflected_live(tmp_path: Path) -> No
         assert spec["info"]["title"] == "CUSTOM API"
         assert spec["info"]["description"] == "Custom Description"
 
-        # 环境变量优先级高于文件，便于部署时临时覆盖
+        # 进程环境变量优先级高于 .env 文件，便于部署时临时覆盖
         os.environ["APP_NAME"] = "ENV BRAND"
         os.environ["APP_FAVICON"] = "/env/favicon.svg"
         env_data = get_branding()
@@ -96,7 +99,6 @@ def test_branding_file_and_env_override_are_reflected_live(tmp_path: Path) -> No
         assert env_data["favicon"] == "/env/favicon.svg"
         assert client.get("/api/app-info").json()["data"]["name"] == "ENV BRAND"
     finally:
-        branding_module.BRANDING_FILE = original_file
         for key, value in old_env.items():
             if value is None:
                 os.environ.pop(key, None)

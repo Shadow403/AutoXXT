@@ -10,7 +10,7 @@ export const updateSettings = (autoSubmit) =>
 export const getServerStatus = (options = {}) =>
   request.get('/status', { silentError: Boolean(options.silentError) })
 
-// 应用品牌信息：名称 / 副标题 / 描述 / 版本 / favicon（后端从 branding.json + VERSION 解析）
+// 应用品牌信息：名称 / 副标题 / 描述 / 版本 / favicon（后端从 .env 的 APP_* + VERSION 解析）
 export const getAppInfo = (options = {}) =>
   request.get('/app-info', { silentError: Boolean(options.silentError) })
 
