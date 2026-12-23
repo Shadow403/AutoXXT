@@ -16,7 +16,18 @@ build/
 
 # 环境变量（含密钥，勿提交）
 .env
+.env.*
+!.env.example
+!*.env.example
 *.env.local
+deploy/.env.production
+
+# ---- 闭源版残留 / 本地部署产物 ----
+# 闭源版的部署脚本、生产环境配置、构建包和运行产物不属于开源分支
+deploy/
+backend/.runtime/
+.tmp-work/
+saved_exams/
 
 # ---- Node ----
 node_modules/
