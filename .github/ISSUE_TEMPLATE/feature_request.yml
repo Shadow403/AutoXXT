@@ -1,0 +1,82 @@
+name: ✨ 功能建议
+description: 为开源版提出新功能、体验优化或适配建议
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出功能建议！请尽量说明使用场景和希望解决的问题，而不只是描述实现方式。
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: 提交前检查
+      options:
+        - label: 我已搜索过现有 Issue，确认没有相同的功能建议
+          required: true
+        - label: 我愿意在能力范围内协助测试或提交 Pull Request（可选）
+          required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与问题
+      description: 你希望在什么场景下使用？目前遇到了什么不便或缺少什么能力？
+      placeholder: 例如：作业列表作业很多时，希望可以按课程筛选并记住上次选择。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 描述你期望的功能效果、交互方式或替代方案
+      placeholder: 描述希望看到的效果
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      description: 选择最相关的一个模块
+      options:
+        - 登录 / 会话 / 历史账号
+        - 作业列表 / 作业详情 / 模板
+        - AI 作答 / 提交文件生成
+        - 报告生成 / 预览 / 下载
+        - 收件中心 / 通知
+        - 数据总览 / Token 用量
+        - 系统设置 / AI 服务接入 / 数据库
+        - 用户协议 / 条款 / 界面样式
+        - 安装部署 / 文档 / 开发者体验
+        - 其他
+    validations:
+      required: true
+
+  - type: dropdown
+    id: importance
+    attributes:
+      label: 重要程度
+      description: 这个建议对你的使用影响有多大？
+      options:
+        - 有会明显改善体验
+        - 需要但可以等待
+        - 锦上添花的小优化
+        - 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 已尝试或可替代方案
+      description: 你目前如何绕过这个问题，或考虑过哪些其他实现方式
+      placeholder: 可选
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: 补充信息
+      description: 可提供参考截图、类似产品交互、相关文档链接等（请勿包含敏感信息）
+      placeholder: 可选

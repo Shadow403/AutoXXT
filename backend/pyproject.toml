@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "autoxxt-backend"
-version = "001.261223.005"
+version = "001.261223.006"
 description = "学习通 AI 自动代做程序 - 后端服务"
 authors = ["DEV_AUTOXueXT <dev@autoxuext.local>"]
 readme = "README.md"

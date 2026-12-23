@@ -1,0 +1,70 @@
+name: ❓ 使用与配置问题
+description: 咨询开源版的安装、部署、配置或基础使用问题
+title: "[Question] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前建议先查看 README 和更新日志。如果问题涉及密钥、Cookie 或账号安全，请不要粘贴原始凭证。
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: 提交前检查
+      options:
+        - label: 我已阅读 README，并搜索过现有 Issue 和文档
+          required: true
+        - label: 我已移除配置和日志中的 API Key、Cookie、Token、密码等敏感信息
+          required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 问题描述
+      description: 清楚描述你想了解或解决的问题
+      placeholder: 例如：如何在开源版中配置 DeepSeek 或自定义 OpenAI 兼容接口？
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已尝试的方式
+      description: 你已经查看过哪些文档、做过哪些配置或排查
+      placeholder: 描述已尝试的步骤和结果
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 开源版版本号
+      description: 可在左下角服务状态卡片、系统设置-关于应用或 backend/pyproject.toml 中查看
+      placeholder: 例如 001.261223.006
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 操作系统、浏览器、Python 和 Node.js 版本
+      placeholder: 例如 Windows 11 / Edge 141 / Python 3.13 / Node.js 24
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: 相关配置（已脱敏）
+      description: 可提供相关配置项的名称和值，但请确保不包含任何密钥和登录凭证
+      placeholder: 例如：AI_PROVIDER=openai_compatible，AI_BASE_URL=https://api.deepseek.com
+      render: shell
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      description: 可选，粘贴脱敏后的报错或截图
+      placeholder: 请移除敏感信息
+      render: shell

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 使用说明与快速开始
+    url: https://github.com/Shadow403/AutoXXT/blob/opensource/README.md
+    about: 部署、配置、登录和基础使用问题请先阅读 README
+  - name: 📝 查看更新日志
+    url: https://github.com/Shadow403/AutoXXT/blob/opensource/CHANGELOG.md
+    about: 查看开源版已有功能与版本更新记录
