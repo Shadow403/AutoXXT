@@ -5,6 +5,7 @@
 本脚本将版本号同步到：
   - backend/pyproject.toml  (Poetry 工程 version)
   - frontend/package.json    (Node 工程 version)
+  - frontend/package-lock.json (lockfile version)
 
 用法：
     python scripts/sync_version.py
@@ -58,11 +59,30 @@ def sync_package_json(version: str) -> None:
     print(f"[ok]   {path.relative_to(ROOT)} -> {version}")
 
 
+def sync_package_lock(version: str) -> None:
+    path = ROOT / "frontend" / "package-lock.json"
+    if not path.exists():
+        print(f"[skip] {path} 不存在")
+        return
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["version"] = version
+    packages = data.get("packages")
+    if isinstance(packages, dict) and isinstance(packages.get(""), dict):
+        packages[""]["version"] = version
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    print(f"[ok]   {path.relative_to(ROOT)} -> {version}")
+
+
 def main() -> int:
     version = read_version()
     print(f"当前版本: {version}")
     sync_pyproject(version)
     sync_package_json(version)
+    sync_package_lock(version)
     print("同步完成。")
     return 0
 

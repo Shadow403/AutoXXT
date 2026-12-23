@@ -88,6 +88,30 @@ cd backend
 python -m pytest -q
 ```
 
+## 版本管理
+
+版本号统一由根目录 `VERSION` 维护，格式为 **`正式版序号.最后修改日期.当天修改次数`**，当前为 `001.261223.001`：
+
+- `001`：正式版序号，当前表示第一个正式版；发布下一个正式版时再调整
+- `261223`：最后修改日期（6 位 `YYMMDD`，即 2026-12-23）
+- `001`：当天内修改次数；同一天再次修改末段加 1（`001 → 002`），跨日归 `001`
+
+每次修改后运行自动递增脚本，会同时同步 `VERSION`、`backend/pyproject.toml`、`frontend/package.json`、`frontend/package-lock.json`：
+
+```bash
+python scripts/bump_version.py                 # 按今天日期：同日 +1，跨日归 001
+python scripts/bump_version.py --date 2026-12-23
+python scripts/bump_version.py --main 002      # 发布下一个正式版时使用
+```
+
+只修改了 `VERSION` 时需要同步工程清单，可运行：
+
+```bash
+python scripts/sync_version.py
+```
+
+后端通过 `GET /api/status` 与 `GET /api/app-info` 返回最新版本号，前端在构建或 Vite 启动时从 `VERSION` 注入显示版本。
+
 ## 配置说明
 
 完整配置见 `backend/.env.example`。主要项：
