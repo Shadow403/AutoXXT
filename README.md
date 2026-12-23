@@ -9,7 +9,7 @@
 <p>学习通（超星）作业 AI 自动代做与报告系统 · <strong>开源基础版</strong></p>
 
 <p>
-  <img src="https://img.shields.io/badge/版本-001.261223.012-6366f1?style=for-the-badge" alt="版本" />
+  <img src="https://img.shields.io/badge/版本-001.261223.013-6366f1?style=for-the-badge" alt="版本" />
   <img src="https://img.shields.io/badge/许可-AGPL--3.0--or--later-10b981?style=for-the-badge" alt="许可" />
   <img src="https://img.shields.io/badge/前端-Vue%203%20%2B%20Vite-42b883?style=for-the-badge" alt="前端" />
   <img src="https://img.shields.io/badge/后端-FastAPI-009688?style=for-the-badge" alt="后端" />
@@ -235,12 +235,12 @@ API 密钥只显示配置状态，明文永远不会返回前端或写入日志�
 
 ```text
 正式版序号.最后修改日期.当天修改次数
-001       .261223     .012
+001       .261223     .013
 ```
 
 - `001`：正式版序号（当前为第一个正式版）
 - `261223`：最后修改日期 `YYMMDD`（2026-12-23）
-- `012`：当天第 12 次修改；同日 +1，跨日归 `001`
+- `013`：当天第 13 次修改；同日 +1，跨日归 `001`
 
 ```bash
 python scripts/bump_version.py                 # 按今天日期递增
@@ -305,6 +305,19 @@ npm run build
 ```bash
 git status --short
 ```
+
+---
+
+## 👥 贡献者
+
+> GitHub 自动统计的 Contributors 仅包含已关联 GitHub 账号的提交作者；DSH 没有独立 GitHub 账号，因此通过本区域展示。
+
+| 贡献者 | 贡献 |
+| :--- | :--- |
+| **Shadow403** | 项目发起、维护与发布 |
+| **DSH（DeepSeek Harness）** | AI 开发协作：功能实现、重构、文档与测试支持 |
+
+DSH 是参与本项目开发的 AI 编程代理，不持有本仓库的 GitHub 账号，不代表 GitHub 自动统计的 Contributors 身份。
 
 ---
 

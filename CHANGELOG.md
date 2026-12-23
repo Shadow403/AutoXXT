@@ -2,6 +2,13 @@
 
 本文件记录开源基础版的重要变更。更细的界面更新内容同步维护在 `backend/app/content/update_log.json`，可在应用左下角「更新日志」中查看。
 
+## 001.261223.013 — 2026-12-23
+
+### 文档
+
+- README 新增「贡献者」区域，展示项目维护者 Shadow403 与 AI 开发协作代理 DSH（DeepSeek Harness）
+- 说明 DSH 没有独立 GitHub 账号，因此使用 README 自定义贡献者展示而不是 GitHub 自动统计的 Contributors
+
 ## 001.261223.012 — 2026-12-23
 
 ### 文档

@@ -1,7 +1,7 @@
 [
   {
     "id": "history-261223",
-    "version": "001.261223.012",
+    "version": "001.261223.013",
     "date": "2026-12-23",
     "title": "开源版界面与体验更新",
     "summary": "开源基础版本日更新记录",
@@ -39,7 +39,7 @@
         "type_label": "配置与维护",
         "icon": "🔖",
         "scope": "version",
-        "text": "版本号规范为「正式版序号.最后修改日期.当天修改次数」，例如 001.261223.012 表示第一个正式版、2026-12-23、当天第 12 次修改。"
+        "text": "版本号规范为「正式版序号.最后修改日期.当天修改次数」，例如 001.261223.013 表示第一个正式版、2026-12-23、当天第 13 次修改。"
       },
       {
         "type": "refactor",
@@ -89,6 +89,13 @@
         "icon": "🧹",
         "scope": "readme",
         "text": "精简 README 结尾，移除末尾的 AUTOXXT 标语。"
+      },
+      {
+        "type": "docs",
+        "type_label": "文档",
+        "icon": "👥",
+        "scope": "readme,contributors",
+        "text": "README 新增贡献者区域：项目维护者 Shadow403 与 AI 开发协作代理 DSH（DeepSeek Harness）；DSH 无独立 GitHub 账号，采用自定义展示。"
       }
     ]
   },
