@@ -224,11 +224,11 @@ async function onUserCommand(command) {
               v{{ serverStatus?.version || brandingStore.info.version }}
             </span>
           </div>
-        </div>
-        <div class="aside-legal">
-          <button type="button" class="aside-legal-link" @click="openLegal('agreement')">用户协议</button>
-          <span class="aside-legal-sep" aria-hidden="true">·</span>
-          <button type="button" class="aside-legal-link" @click="openLegal('storage')">数据存储条款</button>
+          <div class="aside-legal">
+            <button type="button" class="aside-legal-link" @click="openLegal('agreement')">用户协议</button>
+            <span class="aside-legal-sep" aria-hidden="true">·</span>
+            <button type="button" class="aside-legal-link" @click="openLegal('storage')">数据存储条款</button>
+          </div>
         </div>
       </div>
     </el-aside>
@@ -390,7 +390,9 @@ async function onUserCommand(command) {
 }
 .server-card {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   padding: 10px 12px;
   border-radius: 12px;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.025));
@@ -436,7 +438,8 @@ async function onUserCommand(command) {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
   line-height: 1.5;
 }
 .aside-legal-link {

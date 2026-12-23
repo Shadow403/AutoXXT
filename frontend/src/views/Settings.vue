@@ -433,21 +433,21 @@ onMounted(() => {
                 </div>
               </div>
             </div>
-          </div>
-          <div class="about-legal">
-            <div class="about-legal-copy">
-              <span class="about-legal-title">用户协议与数据存储条款</span>
-              <span class="about-legal-sub">了解服务规则与开发阶段题目数据结构存档说明</span>
-            </div>
-            <div class="about-legal-actions">
-              <button type="button" class="about-legal-link" @click="openLegal('agreement')">
-                <el-icon><Document /></el-icon>
-                <span>用户协议</span>
-              </button>
-              <button type="button" class="about-legal-link" @click="openLegal('storage')">
-                <el-icon><Document /></el-icon>
-                <span>数据存储条款</span>
-              </button>
+            <div class="about-legal">
+              <div class="about-legal-copy">
+                <span class="about-legal-title">用户协议与数据存储条款</span>
+                <span class="about-legal-sub">了解服务规则与开发阶段题目数据结构存档说明</span>
+              </div>
+              <div class="about-legal-actions">
+                <button type="button" class="about-legal-link" @click="openLegal('agreement')">
+                  <el-icon><Document /></el-icon>
+                  <span>用户协议</span>
+                </button>
+                <button type="button" class="about-legal-link" @click="openLegal('storage')">
+                  <el-icon><Document /></el-icon>
+                  <span>数据存储条款</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -776,7 +776,6 @@ onMounted(() => {
 }
 .about-card .surface-body {
   padding: 14px 16px 16px;
-  gap: 12px;
 }
 .settings-card-wide {
   grid-column: 1 / -1;
@@ -941,12 +940,15 @@ onMounted(() => {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 28px rgba(15, 23, 42, 0.05);
 }
 .about-legal {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 0 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--about-line);
 }
 .about-legal-copy {
   display: flex;
@@ -958,12 +960,12 @@ onMounted(() => {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--el-text-color-regular);
+  color: var(--about-text);
 }
 .about-legal-sub {
   font-size: 11px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  color: var(--about-muted);
 }
 .about-legal-actions {
   display: flex;
@@ -977,10 +979,10 @@ onMounted(() => {
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--about-action-border);
   border-radius: 8px;
-  background: var(--el-fill-color-lighter);
-  color: var(--el-text-color-regular);
+  background: var(--about-action-bg);
+  color: var(--about-muted);
   font-family: inherit;
   font-size: 11.5px;
   line-height: 1;
@@ -989,14 +991,14 @@ onMounted(() => {
 }
 .about-legal-link .el-icon {
   font-size: 13px;
-  color: var(--el-color-primary);
+  color: var(--about-accent);
 }
 .about-legal-link:hover,
 .about-legal-link:focus-visible {
   outline: none;
-  color: var(--el-color-primary);
-  border-color: var(--el-color-primary-light-5);
-  background: var(--el-color-primary-light-9);
+  color: var(--about-accent);
+  border-color: rgba(15, 118, 110, 0.35);
+  background: var(--about-action-hover-bg);
 }
 .about-aurora {
   position: absolute;
