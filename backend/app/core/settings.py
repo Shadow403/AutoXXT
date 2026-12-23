@@ -49,8 +49,9 @@ class Settings(BaseSettings):
     chaoxing_mock: bool = True  # 无真实账号时使用 mock 客户端联调
 
     # ---- 学生信息（用于生成实验报告 docx 的学号/姓名）----
-    student_id: str = "202600000001"
-    student_name: str = "测试学生"
+    # 不在代码中内置真实学号/姓名；留空时由「模拟个人」档案或用户自行配置，必要时也可通过环境变量注入。
+    student_id: str = ""
+    student_name: str = ""
 
     # ---- 终端截图渲染 ----
     terminal_font_path: str = "C:/Windows/Fonts/simsun.ttc"
