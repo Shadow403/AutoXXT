@@ -24,6 +24,7 @@ frontend/src/components/  协议弹窗、更新日志弹窗、文件预览等组
 frontend/src/content/     legal.js 协议条款正文
 frontend/src/views/       页面（Login、Dashboard、Reports、Settings 等）
 .github/ISSUE_TEMPLATE/   GitHub Issue 表单
+docs/assets/preview/      README 项目预览截图（仅使用虚构演示数据）
 scripts/                  版本递增、同步脚本与终端 LOGO
 ```
 
