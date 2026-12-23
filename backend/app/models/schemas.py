@@ -256,6 +256,12 @@ class SettingsInfo(BaseModel):
     auto_submit: bool
     ai_provider: str
     ai_model: str
+    ai_base_url: str = ""
+    ai_api_key_configured: bool = False
+    ai_configured: bool = False
+    ai_service_name: str = ""
+    ai_model_label: str = ""
+    ai_protocol_label: str = ""
     version: str
 
 

@@ -6,6 +6,7 @@ import { useThemeStore } from '@/store/modules/theme'
 import { useBrandingStore } from '@/store/modules/branding'
 import { getServerStatus } from '@/api/setting'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import LegalDialog from '@/components/LegalDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +15,14 @@ const themeStore = useThemeStore()
 const brandingStore = useBrandingStore()
 
 const isLoginPage = computed(() => route.name === 'Login')
+const legalDialogVisible = ref(false)
+const legalDialogTab = ref('agreement')
+
+function openLegal(tab = 'agreement') {
+  legalDialogTab.value = tab === 'storage' ? 'storage' : 'agreement'
+  legalDialogVisible.value = true
+}
+
 const serverStatus = ref(null)
 const serverOnline = ref(true)
 let serverStatusTimer = null
@@ -216,6 +225,11 @@ async function onUserCommand(command) {
             </span>
           </div>
         </div>
+        <div class="aside-legal">
+          <button type="button" class="aside-legal-link" @click="openLegal('agreement')">用户协议</button>
+          <span class="aside-legal-sep" aria-hidden="true">·</span>
+          <button type="button" class="aside-legal-link" @click="openLegal('storage')">数据存储条款</button>
+        </div>
       </div>
     </el-aside>
 
@@ -270,6 +284,7 @@ async function onUserCommand(command) {
       </el-main>
     </el-container>
   </el-container>
+  <LegalDialog v-model="legalDialogVisible" :initial-tab="legalDialogTab" />
 </template>
 
 <style scoped>
@@ -415,6 +430,38 @@ async function onUserCommand(command) {
 }
 .server-card.is-offline .server-state {
   color: rgba(248, 113, 113, 0.9);
+}
+.aside-legal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 7px;
+  line-height: 1.5;
+}
+.aside-legal-link {
+  padding: 1px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.48);
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.aside-legal-link:hover,
+.aside-legal-link:focus-visible {
+  color: #c7d2fe;
+  background: rgba(255, 255, 255, 0.06);
+  outline: none;
+  text-decoration: underline;
+}
+.aside-legal-sep {
+  color: rgba(226, 232, 240, 0.26);
+  font-size: 10px;
+  user-select: none;
 }
 .aside-status-dot {
   display: inline-block;

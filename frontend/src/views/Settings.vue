@@ -29,6 +29,35 @@ const providerLabel = computed(() => {
   return provider || '未配置'
 })
 
+const aiServiceLabel = computed(() => settings.value?.ai_service_name || providerLabel.value)
+const aiModelLabel = computed(() => settings.value?.ai_model_label || settings.value?.ai_model || '未配置模型')
+const aiProtocolLabel = computed(() => settings.value?.ai_protocol_label || providerLabel.value)
+const aiReady = computed(() => {
+  const s = settings.value
+  if (!s) return false
+  if (typeof s.ai_configured === 'boolean') return s.ai_configured
+  return Boolean(s.ai_model) && (s.ai_provider === 'mock' || Boolean(s.ai_api_key_configured))
+})
+const aiModelSummary = computed(() => {
+  const label = aiModelLabel.value
+  const modelId = settings.value?.ai_model || ''
+  if (modelId && modelId !== label) return `${label}（${modelId}）`
+  return label || '—'
+})
+const aiEndpointLabel = computed(() => {
+  const s = settings.value
+  if (!s) return '—'
+  if (s.ai_provider === 'mock') return '本地模拟，不发起外部请求'
+  return s.ai_base_url || '未配置接口地址'
+})
+const aiKeyLabel = computed(() => {
+  const s = settings.value
+  if (!s) return '—'
+  if (s.ai_provider === 'mock') return '本地模拟，无需 API 密钥'
+  if (!s.ai_api_key_configured) return '未配置 AI_API_KEY'
+  return `已配置（${aiServiceLabel.value} API 密钥，明文已隐藏）`
+})
+
 const backendLabel = computed(() => {
   const backend = String(storage.value?.database?.backend || '').toLowerCase()
   if (backend === 'sqlite') return 'SQLite 本地数据库'
@@ -258,26 +287,38 @@ onMounted(() => {
           <div class="model-banner">
             <div class="model-icon"><el-icon><MagicStick /></el-icon></div>
             <div class="model-info">
-              <div class="model-name">{{ settings?.ai_model || '未配置模型' }}</div>
-              <div class="model-provider">{{ providerLabel }}</div>
+              <div class="model-name">{{ aiModelLabel }}</div>
+              <div class="model-provider">{{ aiServiceLabel }} · {{ aiProtocolLabel }}</div>
             </div>
-            <span class="status-badge" :class="{ ok: Boolean(settings?.ai_model) }">
-              {{ settings?.ai_model ? '已接入' : '未配置' }}
+            <span class="status-badge" :class="{ ok: aiReady }">
+              {{ aiReady ? '已接入' : (settings?.ai_model ? '密钥未配置' : '未配置') }}
             </span>
           </div>
           <div class="info-list">
             <div class="info-row">
-              <span class="info-key">AI 提供方</span>
-              <span class="info-val">{{ settings?.ai_provider || '—' }}</span>
+              <span class="info-key">AI 服务商</span>
+              <span class="info-val">{{ aiServiceLabel }}</span>
             </div>
             <div class="info-row">
               <span class="info-key">模型名称</span>
-              <span class="info-val">{{ settings?.ai_model || '—' }}</span>
+              <span class="info-val">{{ aiModelSummary }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">接入协议</span>
+              <span class="info-val">{{ aiProtocolLabel }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">接口地址</span>
+              <span class="info-val">{{ aiEndpointLabel }}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">API 密钥</span>
+              <span class="info-val" :class="{ 'ai-ready-text': aiReady && settings?.ai_provider !== 'mock' }">{{ aiKeyLabel }}</span>
             </div>
             <div class="info-row info-row-note">
               <span class="info-key">配置说明</span>
               <span class="info-val">
-                在 backend/.env 中配置 AI_PROVIDER、AI_MODEL、AI_API_KEY 等参数；修改后重启后端服务生效。作答风格与答案详细度请前往「模拟个人」设置。
+                此处读取后端实际生效的 AI 服务配置；密钥只显示是否已配置，不会在页面或接口中回显明文。修改 backend/.env 中的 AI_PROVIDER、AI_MODEL、AI_BASE_URL、AI_API_KEY 后重启后端生效。作答风格与答案详细度请前往「模拟个人」设置。
               </span>
             </div>
           </div>
@@ -834,6 +875,10 @@ onMounted(() => {
   min-width: 0;
   color: var(--el-text-color-regular);
   overflow-wrap: anywhere;
+}
+.info-val.ai-ready-text {
+  color: var(--el-color-success);
+  font-weight: 600;
 }
 .info-row-note {
   background: var(--el-fill-color-lighter);

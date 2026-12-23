@@ -6,12 +6,65 @@ import { createQr, pollQr, passwordLogin, restoreLogin } from '@/api/auth'
 import { useUserStore } from '@/store/modules/user'
 import { useBrandingStore } from '@/store/modules/branding'
 import { getErrorMessage } from '@/utils/error'
+import LegalDialog from '@/components/LegalDialog.vue'
+import { LEGAL_VERSION } from '@/content/legal'
 
 const router = useRouter()
 const userStore = useUserStore()
 const brandingStore = useBrandingStore()
 
 const activeTab = ref(userStore.history.length ? 'accounts' : 'qr')
+
+// ---- 用户协议与数据存储条款确认 ----
+const LEGAL_ACCEPTANCE_KEY = 'xxt_legal_acceptance'
+const agreementAccepted = ref(false)
+const legalDialogVisible = ref(false)
+const legalDialogTab = ref('agreement')
+
+try {
+  const saved = JSON.parse(localStorage.getItem(LEGAL_ACCEPTANCE_KEY) || 'null')
+  if (saved?.version === LEGAL_VERSION && saved?.accepted) agreementAccepted.value = true
+} catch (e) {
+  /* 本地记录损坏时重新确认 */
+}
+
+function openLegal(tab = 'agreement') {
+  legalDialogTab.value = tab === 'storage' ? 'storage' : 'agreement'
+  legalDialogVisible.value = true
+}
+
+function ensureAgreement() {
+  if (agreementAccepted.value) return true
+  ElMessage.warning('请先阅读并同意《用户协议》和《数据存储条款》')
+  openLegal('agreement')
+  return false
+}
+
+function persistAgreement() {
+  try {
+    localStorage.setItem(
+      LEGAL_ACCEPTANCE_KEY,
+      JSON.stringify({ version: LEGAL_VERSION, accepted: true, accepted_at: new Date().toISOString() })
+    )
+  } catch (e) {
+    /* 本地存储不可用时本次会话内仍保持已同意状态 */
+  }
+}
+
+function onAgreementChange(value) {
+  if (value) {
+    persistAgreement()
+    if (activeTab.value === 'qr' && !qrImage.value) initQr()
+    else if (activeTab.value === 'qr' && qrSession.value && !qrExpired.value) startPolling()
+    return
+  }
+  stopPolling()
+}
+
+function onLegalAccept() {
+  agreementAccepted.value = true
+  onAgreementChange(true)
+}
 
 // ---- 二维码登录 ----
 const qrImage = ref('')
@@ -24,6 +77,7 @@ let expireTimer = null
 const switchingToken = ref('')
 
 async function finishLogin(res, fallbackNickname = '') {
+  if (!ensureAgreement()) return
   clearTimers()
   userStore.setToken(res.token)
   userStore.profile = {
@@ -48,6 +102,7 @@ async function finishLogin(res, fallbackNickname = '') {
 }
 
 async function initQr() {
+  if (!agreementAccepted.value) return
   clearTimers()
   qrExpired.value = false
   qrTip.value = '正在获取二维码…'
@@ -100,6 +155,7 @@ function clearTimers() {
 
 function onTabChange(name) {
   if (name === 'qr') {
+    if (!agreementAccepted.value) return
     if (!qrImage.value) initQr()
     else if (!qrExpired.value && qrSession.value) startPolling()
   } else {
@@ -112,6 +168,7 @@ const pwdForm = reactive({ username: '', password: '' })
 const pwdLoading = ref(false)
 
 async function onPasswordLogin() {
+  if (!ensureAgreement()) return
   if (!pwdForm.username || !pwdForm.password) {
     ElMessage.warning('请输入账号和密码')
     return
@@ -129,6 +186,7 @@ async function onPasswordLogin() {
 
 // ---- 历史登录账号：同一浏览器快捷登录/账号切换 ----
 async function onHistoryLogin(account) {
+  if (!ensureAgreement()) return
   if (!account?.token || switchingToken.value) return
   switchingToken.value = account.token
   try {
@@ -226,15 +284,24 @@ onUnmounted(clearTimers)
         <el-tabs v-model="activeTab" stretch @tab-change="onTabChange">
           <el-tab-pane label="扫码登录" name="qr">
             <div class="qr-wrap">
-              <div v-if="qrImage" class="qr-box" :class="{ expired: qrExpired }">
-                <img :src="qrImage" alt="二维码" />
-                <div v-if="qrExpired" class="qr-mask" @click="initQr">
-                  <el-icon><RefreshRight /></el-icon>
-                  <span>点击刷新</span>
+              <template v-if="agreementAccepted">
+                <div v-if="qrImage" class="qr-box" :class="{ expired: qrExpired }">
+                  <img :src="qrImage" alt="二维码" />
+                  <div v-if="qrExpired" class="qr-mask" @click="initQr">
+                    <el-icon><RefreshRight /></el-icon>
+                    <span>点击刷新</span>
+                  </div>
                 </div>
+                <el-empty v-else description="二维码加载中" :image-size="80" />
+                <p class="qr-tip">{{ qrTip }}</p>
+              </template>
+              <div v-else class="qr-consent-block">
+                <div class="qr-consent-mark">协议确认</div>
+                <p>请先阅读并同意下方的《用户协议》与《数据存储条款》，再使用学习通扫码登录。</p>
+                <el-button type="primary" plain size="small" @click="openLegal('storage')">
+                  查看数据存储条款
+                </el-button>
               </div>
-              <el-empty v-else description="二维码加载中" :image-size="80" />
-              <p class="qr-tip">{{ qrTip }}</p>
             </div>
           </el-tab-pane>
 
@@ -318,10 +385,22 @@ onUnmounted(clearTimers)
           </el-tab-pane>
         </el-tabs>
 
-        <div class="login-footer text-muted">登录状态仅保存在当前浏览器</div>
+        <div class="login-legal">
+          <div class="legal-consent-line">
+            <el-checkbox v-model="agreementAccepted" @change="onAgreementChange">我已阅读并同意</el-checkbox>
+            <button type="button" class="legal-link" @click="openLegal('agreement')">《用户协议》</button>
+            <span>和</span>
+            <button type="button" class="legal-link" @click="openLegal('storage')">《数据存储条款》</button>
+          </div>
+          <p class="legal-dev-hint">
+            开发阶段：为优化用户体验，服务器可能会存档部分未见过的题目数据结构，以便后续进行针对性优化。详情请查看《数据存储条款》。
+          </p>
+        </div>
+        <div class="login-footer text-muted">登录凭证仅保存于当前浏览器与服务端会话</div>
       </div>
     </section>
   </div>
+  <LegalDialog v-model="legalDialogVisible" :initial-tab="legalDialogTab" @accept="onLegalAccept" />
 </template>
 
 <style scoped>
@@ -669,9 +748,85 @@ onUnmounted(clearTimers)
   color: var(--el-text-color-secondary);
 }
 .login-footer {
-  margin-top: 18px;
+  margin-top: 12px;
   text-align: center;
   font-size: 12px;
+}
+.login-legal {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.legal-consent-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+.legal-consent-line :deep(.el-checkbox) {
+  margin-right: 2px;
+  height: 24px;
+}
+.legal-consent-line :deep(.el-checkbox__label) {
+  padding-left: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.legal-link {
+  padding: 0 1px;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-primary);
+  font-size: 12px;
+  font-family: inherit;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.legal-link:hover {
+  text-decoration: underline;
+}
+.legal-dev-hint {
+  margin: 6px 0 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.qr-consent-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 238px;
+  padding: 18px 14px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+  text-align: center;
+}
+.qr-consent-mark {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--el-color-primary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+.qr-consent-block p {
+  max-width: 260px;
+  margin: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12.5px;
+  line-height: 1.75;
 }
 @media (max-width: 900px) {
   .login-bg {

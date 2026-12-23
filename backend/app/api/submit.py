@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -28,6 +29,63 @@ settings_router = APIRouter()
 
 def _uid(token: str) -> str:
     return normalize_owner_uid(session_manager.user_uid(token) or token)
+
+
+def _public_ai_base_url(raw: str) -> str:
+    """返回可展示的 AI 接口地址：移除账号信息、查询参数、片段，不泄露密钥。"""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    try:
+        parts = urlsplit(text)
+        if not parts.scheme or not parts.hostname:
+            return ""
+        host = parts.hostname
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        netloc = f"{host}:{parts.port}" if parts.port else host
+        path = (parts.path or "").rstrip("/")
+        return urlunsplit((parts.scheme, netloc, path, "", ""))
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _ai_display_metadata(s: Any) -> dict[str, Any]:
+    """根据当前实际生效的环境配置生成 AI 展示信息（不回显密钥明文）。"""
+    provider = str(s.ai_provider or "").strip()
+    model = str(s.ai_model or "").strip()
+    base_raw = str(s.ai_base_url or "").strip()
+    has_key = bool(str(s.ai_api_key or "").strip())
+    lower_provider = provider.lower()
+    lower_model = model.lower()
+    lower_base = base_raw.lower()
+    if lower_provider == "mock":
+        service_name = "本地模拟 Mock"
+        model_label = model or "Mock"
+        protocol_label = "本地模拟 · 不发起外部请求"
+    else:
+        protocol_label = "OpenAI 兼容接口" if lower_provider == "openai_compatible" else provider
+        if "deepseek" in lower_base or lower_model.startswith("deepseek"):
+            service_name = "DeepSeek"
+            model_labels = {
+                "deepseek-flash": "DeepSeek V4 Flash",
+                "deepseek-v4-flash": "DeepSeek V4 Flash",
+                "deepseek-v4-pro": "DeepSeek V4 Pro",
+                "deepseek-chat": "DeepSeek Chat",
+                "deepseek-reasoner": "DeepSeek Reasoner",
+            }
+            model_label = model_labels.get(lower_model, model or "未配置模型")
+        else:
+            service_name = "OpenAI" if "openai" in lower_base else (provider or "未配置")
+            model_label = model or "未配置模型"
+    return {
+        "ai_service_name": service_name,
+        "ai_model_label": model_label,
+        "ai_protocol_label": protocol_label,
+        "ai_base_url": "" if lower_provider == "mock" else _public_ai_base_url(base_raw),
+        "ai_api_key_configured": has_key,
+        "ai_configured": bool(model) and (lower_provider == "mock" or has_key),
+    }
 
 
 @router.post("/{task_id}", response_model=TaskInfo)
@@ -83,10 +141,12 @@ def _load_auto_submit(uid: str = "legacy") -> bool:
 async def get_settings_info(token: str = Depends(require_confirmed)) -> SettingsInfo:
     s = get_settings()
     uid = _uid(token)
+    ai_display = _ai_display_metadata(s)
     return SettingsInfo(
         auto_submit=_load_auto_submit(uid),
         ai_provider=s.ai_provider,
         ai_model=s.ai_model,
+        **ai_display,
         version=get_version(),
     )
 
