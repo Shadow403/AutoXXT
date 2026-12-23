@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { getSettings, updateSettings, getStorageInfo } from '@/api/setting'
 import { useBrandingStore } from '@/store/modules/branding'
 import RefreshControls from '@/components/RefreshControls.vue'
+import LegalDialog from '@/components/LegalDialog.vue'
 import AGPL_LICENSE_TEXT from '@/assets/licenses/AGPL-3.0-or-later.txt?raw'
 
 const settings = ref(null)
@@ -15,6 +16,13 @@ const isProduction = import.meta.env.PROD
 const GITHUB_URL = 'https://github.com/Shadow403/AutoXXT'
 const AGPL_URL = 'https://www.gnu.org/licenses/agpl-3.0.html'
 const licenseDialogVisible = ref(false)
+const legalDialogVisible = ref(false)
+const legalDialogTab = ref('agreement')
+
+function openLegal(tab = 'agreement') {
+  legalDialogTab.value = tab === 'storage' ? 'storage' : 'agreement'
+  legalDialogVisible.value = true
+}
 
 const heroSub = computed(() =>
   isProduction
@@ -197,8 +205,8 @@ onMounted(() => {
         <div class="summary-icon tone-violet"><el-icon><MagicStick /></el-icon></div>
         <div class="summary-content">
           <div class="summary-label">当前 AI 模型</div>
-          <div class="summary-value summary-value-model">{{ settings?.ai_model || '—' }}</div>
-          <div class="summary-sub">{{ providerLabel }}</div>
+          <div class="summary-value summary-value-model">{{ aiModelLabel }}</div>
+          <div class="summary-sub">{{ aiServiceLabel }} · {{ aiProtocolLabel }}</div>
         </div>
       </div>
       <div v-if="!isProduction" class="summary-card">
@@ -426,6 +434,22 @@ onMounted(() => {
               </div>
             </div>
           </div>
+          <div class="about-legal">
+            <div class="about-legal-copy">
+              <span class="about-legal-title">用户协议与数据存储条款</span>
+              <span class="about-legal-sub">了解服务规则与开发阶段题目数据结构存档说明</span>
+            </div>
+            <div class="about-legal-actions">
+              <button type="button" class="about-legal-link" @click="openLegal('agreement')">
+                <el-icon><Document /></el-icon>
+                <span>用户协议</span>
+              </button>
+              <button type="button" class="about-legal-link" @click="openLegal('storage')">
+                <el-icon><Document /></el-icon>
+                <span>数据存储条款</span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -527,6 +551,7 @@ onMounted(() => {
         </div>
       </template>
     </el-dialog>
+    <LegalDialog v-model="legalDialogVisible" :initial-tab="legalDialogTab" />
   </div>
 </template>
 
@@ -751,6 +776,7 @@ onMounted(() => {
 }
 .about-card .surface-body {
   padding: 14px 16px 16px;
+  gap: 12px;
 }
 .settings-card-wide {
   grid-column: 1 / -1;
@@ -903,6 +929,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  flex: 1;
   gap: 18px;
   min-height: 132px;
   padding: 22px 24px;
@@ -912,6 +939,64 @@ onMounted(() => {
     radial-gradient(circle at 8% 0%, rgba(20, 184, 166, 0.11), transparent 38%),
     linear-gradient(135deg, #f8fbff 0%, #f4f8ff 50%, #f7f5ff 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 28px rgba(15, 23, 42, 0.05);
+}
+.about-legal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 0 2px;
+}
+.about-legal-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.about-legal-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-regular);
+}
+.about-legal-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+.about-legal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.about-legal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.about-legal-link .el-icon {
+  font-size: 13px;
+  color: var(--el-color-primary);
+}
+.about-legal-link:hover,
+.about-legal-link:focus-visible {
+  outline: none;
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
 }
 .about-aurora {
   position: absolute;
